@@ -255,6 +255,7 @@ namespace Contracts
 								x.done = 1;
 								if (auto* t = Util::ActorByID(id)) {
 									Util::Papyrus(t, "RemoveFromAllFactions", RE::MakeFunctionArguments());
+									t->AsActorValueOwner()->SetActorValue(RE::ActorValue::kAggression, 0.0f);  // no second try
 									t->StopCombat();
 								}
 								Util::Notify(fmt::format("{} is bound. Walk them to a guard to be paid.", x.title));
