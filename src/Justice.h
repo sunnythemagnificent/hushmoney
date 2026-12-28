@@ -9,5 +9,6 @@ namespace Justice
 	void OnLoaded();  // a save loaded or a new game
 	void Update(float a_now);
 	void Frame(RE::Actor* a_who, RE::FormID a_hold, bool a_knows);
+	void Arrest(RE::TESFaction* a_hold);   // off to jail, with the usual choices
 	void Settled(RE::TESFaction* a_hold);  // a bounty we put on ourselves
 }

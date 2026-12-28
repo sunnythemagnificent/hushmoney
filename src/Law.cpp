@@ -18,7 +18,7 @@ namespace Law
 	namespace
 	{
 		constexpr std::uint32_t kRec = 'LAWS';
-		constexpr std::uint32_t kVersion = 3;
+		constexpr std::uint32_t kVersion = 4;
 
 		// crime factions
 		constexpr RE::FormID kWhiterun = 0x000267EA, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kRift = 0x0002816B,
@@ -559,6 +559,9 @@ namespace Law
 			for (auto& c : s.contracts) {
 				io(c.slot); io.Form(c.note); io.Form(c.board); io.Form(c.place); io(c.posted); io(c.shown);
 			}
+			if (io.version >= 4) {
+				io.Form(s.heimskrSpot);
+			}
 		}
 	}
 
@@ -597,6 +600,25 @@ namespace Law
 			}
 		}
 		return 0;
+	}
+
+	bool WarOver()
+	{
+		auto* keyword = RE::TESForm::LookupByEditorID<RE::BGSKeyword>("CWOwner");
+		for (auto* l : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::BGSLocation>()) {
+			const char* name = l && keyword ? l->GetName() : nullptr;
+			if (!name) {
+				continue;
+			}
+			// the Empire holding Eastmarch, or the Stormcloaks holding Haafingar
+			const int taken = std::string_view(name) == "Eastmarch" ? 1 : std::string_view(name) == "Haafingar" ? 2 : 0;
+			for (const auto& data : l->keywordData) {
+				if (taken && data.keyword == keyword && static_cast<int>(data.data) == taken) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	int WarSide()

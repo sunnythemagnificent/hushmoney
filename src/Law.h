@@ -21,6 +21,7 @@ namespace Law
 	int         SeverityOf(Kind a_kind);  // 0 petty, 1 serious, 2 murder
 	float       Bias(RE::FormID a_hold);  // how hard this hold looks at someone like you
 	bool        Thane(RE::FormID a_hold);
+	bool        WarOver();  // one side has taken the other's capital
 	int         WarSide();  // who holds the hold you're in: 1 Empire, 2 Stormcloaks, 0 unknown
 	std::uint32_t Convictions(RE::FormID a_hold);
 	std::string Describe(const Looks& a_looks);

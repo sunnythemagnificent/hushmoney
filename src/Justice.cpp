@@ -390,6 +390,8 @@ namespace Justice
 		Watch::Settled(a_hold);
 	}
 
+	void Arrest(RE::TESFaction* a_hold) { SendPlayerToJail(a_hold, true, true); }
+
 	bool Register(RE::BSScript::IVirtualMachine* a_vm)
 	{
 		if (!a_vm) {

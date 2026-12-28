@@ -37,6 +37,7 @@ namespace Config
 		bool announcements = true;
 		bool bounties = true;
 		bool innkeeperWork = true;  // asking an innkeeper about work or rumours also offers bounties
+		bool talos = true;          // the Thalmor arrest you for worshipping Talos
 		int  coldPetty = 3;
 		int  coldSerious = 5;
 		int  coldMurder = 15;

@@ -138,6 +138,7 @@ namespace Law
 		RE::FormID            oddCell = 0;  // where someone saw you acting oddly, and when
 		float                 oddDay = -10.0f;
 		float                 nextNotice = 0.0f;
+		RE::FormID            heimskrSpot = 0;  // where he preaches
 	};
 
 	State& Get();
