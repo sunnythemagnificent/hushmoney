@@ -36,6 +36,7 @@ namespace Config
 		bool hunters = true;
 		bool announcements = true;
 		bool bounties = true;
+		bool innkeeperWork = true;  // asking an innkeeper about work or rumours also offers bounties
 		int  coldPetty = 3;
 		int  coldSerious = 5;
 		int  coldMurder = 15;

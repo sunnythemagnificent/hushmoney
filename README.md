@@ -36,7 +36,7 @@ Built on top of Hush Money; each part can be switched off under `[Law]` in `Hush
 - Sentences: serve, work (smithing XP), or in Riften pay the Guild. Longer for elves and Argonians in Windhelm.
 - A killing nobody saw is investigated if the body is found where it fell.
 - Rare wrongful accusations: ask around, then kill the real culprit.
-- Guards give crime news and bounties (alive, or a head in a sack). A Missives board also shows the news.
+- Guards give crime news and bounties (alive, or a head in a sack). Asking an innkeeper about work or rumours offers them too. A Missives board also shows the news.
 - Bounty hunters come after you for serious crimes.
 
 Not built yet: physical posters, bounties as Missives notices, clue objects, illusion disguises, war results changing a hold's law,

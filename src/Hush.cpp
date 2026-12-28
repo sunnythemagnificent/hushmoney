@@ -1075,6 +1075,7 @@ namespace Hush
 				} else if (info == g_infoBounty) {
 					SKSE::GetTaskInterface()->AddTask([speaker] { PayBounty(speaker); });
 				} else {
+					SKSE::GetTaskInterface()->AddTask([speaker] { Contracts::AskedForWork(speaker); });
 					for (const auto& x : g_actions) {
 						if (info == x.info) {
 							SKSE::GetTaskInterface()->AddTask([speaker, what = x.what] { Act(what, speaker); });

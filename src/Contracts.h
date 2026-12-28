@@ -8,6 +8,7 @@ namespace Contracts
 	void Update(float a_now);
 	void News(RE::Actor* a_guard);      // "Any news?"
 	void Bounties(RE::Actor* a_guard);  // "Any bounties going?"
+	void AskedForWork(RE::FormID a_speaker);  // an innkeeper, asked about work or rumours
 	void TurnIn(RE::Actor* a_guard);    // "I've brought your bounty."
 	void Interview(RE::Actor* a_who);   // "Did you see anything strange?"
 	bool CanInterview();

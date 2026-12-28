@@ -111,6 +111,7 @@ namespace Menu
 			c |= UI::Checkbox("Bounty hunters", &v.hunters);
 			c |= UI::Checkbox("Crime notices", &v.announcements);
 			c |= UI::Checkbox("Bounties on criminals", &v.bounties);
+			c |= UI::Checkbox("Innkeepers offer bounties when asked about work", &v.innkeeperWork);
 			c |= UI::SliderInt("Seconds to reach town", &v.townSeconds, 20, 600);
 			c |= UI::SliderInt("Cold case, petty (days)", &v.coldPetty, 1, 60);
 			c |= UI::SliderInt("Cold case, serious (days)", &v.coldSerious, 1, 90);

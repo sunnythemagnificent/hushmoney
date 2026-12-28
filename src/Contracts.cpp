@@ -373,6 +373,37 @@ namespace Contracts
 		});
 	}
 
+	void AskedForWork(RE::FormID a_speaker)
+	{
+		constexpr RE::FormID kInnkeeper = 0x0005091B;  // JobInnkeeperFaction
+		static RE::FormID    last = 0;
+		static auto          when = std::chrono::steady_clock::now();
+
+		auto* a = Util::ActorByID(a_speaker);
+		auto* faction = RE::TESForm::LookupByID<RE::TESFaction>(kInnkeeper);
+		auto* topics = RE::MenuTopicManager::GetSingleton();
+		if (!a || !faction || !a->IsInFaction(faction) || !topics || !topics->lastSelectedDialogue ||
+			!Config::Get().innkeeperWork || !Config::Get().bounties) {
+			return;
+		}
+		std::string said = topics->lastSelectedDialogue->topicText.c_str();
+		std::transform(said.begin(), said.end(), said.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		if (said.find("work") == std::string::npos && said.find("rumor") == std::string::npos && said.find("rumour") == std::string::npos) {
+			return;
+		}
+		// (an answer of several lines raises the event for each: offer once)
+		const auto now = std::chrono::steady_clock::now();
+		if (a_speaker == last && now - when < 30s) {
+			return;
+		}
+		last = a_speaker;
+		when = now;
+		// no nagging when your hands are already full
+		if (std::count_if(Law::Get().contracts.begin(), Law::Get().contracts.end(), Open) < 3) {
+			Bounties(a);
+		}
+	}
+
 	bool CanTurnIn()
 	{
 		return std::any_of(Law::Get().contracts.begin(), Law::Get().contracts.end(), [](const Law::Contract& c) { return !Open(c); });

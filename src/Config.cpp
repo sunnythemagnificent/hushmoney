@@ -41,6 +41,7 @@ namespace Config
 		g_s.hunters = ReadBool("Law", "Hunters", d.hunters);
 		g_s.announcements = ReadBool("Law", "Announcements", d.announcements);
 		g_s.bounties = ReadBool("Law", "Bounties", d.bounties);
+		g_s.innkeeperWork = ReadBool("Law", "InnkeeperWork", d.innkeeperWork);
 		g_s.townSeconds = std::clamp(ReadInt("Law", "TownSeconds", d.townSeconds), 20, 600);
 		g_s.coldPetty = std::clamp(ReadInt("Law", "ColdPetty", d.coldPetty), 1, 60);
 		g_s.coldSerious = std::clamp(ReadInt("Law", "ColdSerious", d.coldSerious), 1, 90);
@@ -73,6 +74,7 @@ namespace Config
 		WriteBool("Law", "Hunters", g_s.hunters);
 		WriteBool("Law", "Announcements", g_s.announcements);
 		WriteBool("Law", "Bounties", g_s.bounties);
+		WriteBool("Law", "InnkeeperWork", g_s.innkeeperWork);
 		Write("Law", "TownSeconds", std::to_string(g_s.townSeconds));
 		Write("Law", "ColdPetty", std::to_string(g_s.coldPetty));
 		Write("Law", "ColdSerious", std::to_string(g_s.coldSerious));
