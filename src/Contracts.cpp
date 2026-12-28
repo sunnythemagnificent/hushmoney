@@ -265,7 +265,7 @@ namespace Contracts
 			}
 		}
 
-		void Yield()  // a beaten culprit gives up and is marched off
+		void GiveUp()  // a beaten culprit gives up and is marched off
 		{
 			for (const auto& c : Law::Get().cases) {
 				auto* a = c.innocent && c.stage != Law::Stage::kClosed ? Util::ActorByID(c.culprit) : nullptr;
@@ -472,7 +472,7 @@ namespace Contracts
 			Targets();
 		}
 		Scrap();
-		Yield();
+		GiveUp();
 		Culprits();
 		Wrongful(a_now);
 		Bodies(a_now);
