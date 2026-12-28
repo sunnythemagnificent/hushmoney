@@ -39,6 +39,9 @@ namespace EspIds
 	inline constexpr RE::FormID kInfoBounts1 = 0x83B;
 	inline constexpr RE::FormID kInfoTurnIn1 = 0x83C;
 	inline constexpr RE::FormID kInfoAsk1 = 0x83D;
+	inline constexpr RE::FormID kBountyQuest = 0x840;  // and the next two
+	inline constexpr RE::FormID kNotice = 0x843;  // + slot * 2, + 1 for dead or alive
+	inline constexpr int kBountySlots = 3;
 
 	// Skyrim.esm
 	inline constexpr RE::FormID kGold = 0x00000F;  // Gold001

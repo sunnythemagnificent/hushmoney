@@ -232,6 +232,45 @@ def poster():   # a wanted poster the DLL pins to a wall (model borrowed from a 
     return record("ACTI", fid(IDS["Poster"]), p)
 
 
+# ---- bounties: three journal quests (one per bounty you can hold) and the notes the DLL posts on a Missives board.
+# The DLL starts a quest and forces its aliases; nothing fills by itself and there are no scripts.
+BOUNTY_SLOTS = 3
+BOUNTY_QUEST = 0x840   # 0x840-0x842
+NOTICE = 0x843         # 0x843-0x848: per slot, alive then dead-or-alive
+OPTIONAL, ALLOW_REUSE, ALLOW_DEAD, STORE_TEXT, USES_TEXT = 0x2, 0x8, 0x10, 0x100, 0x4000
+
+
+def bounty_quest(slot):
+    p = (sub("EDID", zstr(f"HM_Bounty{slot + 1}")) + sub("FULL", zstr("Bounty")) +
+         sub("DNAM", u16(0x0008) + u8(50) + u8(0xFF) + u32(0) + u32(8)) + sub("NEXT", b""))
+    p += sub("INDX", u16(10) + u8(0) + u8(0)) + sub("QSDT", u8(0)) + sub("CNAM", zstr(
+        "I took up a bounty. Any hold guard will pay when it's done."))
+    p += sub("QOBJ", u16(10)) + sub("FNAM", u32(0)) + sub("NNAM", zstr("Bring in <Alias=Target>"))
+    p += sub("QSTA", i32(0) + u32(0))   # the marker follows the target
+    p += sub("QOBJ", u16(20)) + sub("FNAM", u32(0)) + sub("NNAM", zstr("Collect the reward from a hold guard"))
+    p += sub("ANAM", u32(3))
+
+    def ref_alias(index, name, flags):
+        return (sub("ALST", u32(index)) + sub("ALID", zstr(name)) + sub("FNAM", u32(flags)) +
+                sub("VTCK", u32(0)) + sub("ALED", b""))
+
+    p += ref_alias(0, "Target", OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT)
+    p += ref_alias(1, "Note", OPTIONAL | ALLOW_REUSE | STORE_TEXT | USES_TEXT)
+    p += sub("ALLS", u32(2)) + sub("ALID", zstr("Place")) + sub("FNAM", u32(OPTIONAL | ALLOW_REUSE | STORE_TEXT)) + sub("ALED", b"")
+    return record("QUST", fid(BOUNTY_QUEST + slot), p)
+
+
+def notice(slot, dead):
+    terms = ("Dead or alive. Bring them, or their head, to any hold guard.\nReward: 800 gold." if dead else
+             "Wanted alive, to stand trial. Bring them to any hold guard.\nReward: 500 gold, half if they die.")
+    text = ("<font face='$HandwrittenFont'>\nBOUNTY\n\n<Alias=Target>\nlast seen at <Alias=Place>\n\n" + terms +
+            "\n\nTake this notice to accept.</font>")
+    p = (sub("EDID", zstr(f"HM_Notice{slot + 1}{'Dead' if dead else 'Alive'}")) + sub("OBND", b"\0" * 12) +
+         sub("FULL", zstr("Bounty Notice")) + sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DESC", zstr(text)) +
+         sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("CNAM", zstr("")))
+    return record("BOOK", fid(NOTICE + slot * 2 + (1 if dead else 0)), p)
+
+
 # the neck stump left when the head goes in the sack: the game's own decapitation meshes, worn over head and hair
 HEADS = "Actors\\Character\\Character Assets\\"
 NOHEAD_SLOTS = (1 << 0) | (1 << 20)   # 30 head, 50 decapitated head
@@ -291,9 +330,10 @@ def build(life_detected):
     body = (group("GLOB", globs) + group("FACT", faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack() + clue_item("Scrap", "HM_Scrap", "Torn Scrap", 0) +
                                                                           clue_item("Bundle", "HM_Bundle", "Bundle of Stolen Goods", 75)) +
             group("ACTI", poster()) +
+            group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True))) +
             group("ARMA", addons) + group("ARMO", armor) +
-            group("DIAL", dialogue()) + group("QUST", quest()) + group("DLBR", branches()))
-    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values()])
+            group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS))) + group("DLBR", branches()))
+    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), NOTICE + BOUNTY_SLOTS * 2 - 1])
     hedr = struct.pack("<fiI", 1.70, COUNT, top_id + 1)
     tes4 = (sub("HEDR", hedr) + sub("CNAM", zstr("evodube")) +
             sub("SNAM", zstr("Hush Money: pay off the witness before they tell the guards")) +
@@ -329,6 +369,9 @@ def write_ids():
         lines.append(f"\tinline constexpr RE::FormID kTopic{k.capitalize()} = 0x{TOPIC_ID[k]:X};")
     for k, *_ in INFOS:
         lines.append(f"\tinline constexpr RE::FormID kInfo{k} = 0x{INFO_ID[k]:X};")
+    lines.append(f"\tinline constexpr RE::FormID kBountyQuest = 0x{BOUNTY_QUEST:X};  // and the next two")
+    lines.append(f"\tinline constexpr RE::FormID kNotice = 0x{NOTICE:X};  // + slot * 2, + 1 for dead or alive")
+    lines.append(f"\tinline constexpr int kBountySlots = {BOUNTY_SLOTS};")
     lines += ["", "\t// Skyrim.esm", f"\tinline constexpr RE::FormID kGold = 0x{GOLD:06X};  // Gold001", f"\tinline constexpr RE::FormID kGuardFaction = 0x{GUARD_FACTION:06X};  // IsGuardFaction", "}", ""]
     open(os.path.join(ROOT, "src", "EspIds.h"), "w", newline="\n").write("\n".join(lines))
 

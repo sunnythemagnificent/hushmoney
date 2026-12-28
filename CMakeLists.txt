@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(HushMoney VERSION 0.4.0 LANGUAGES CXX)
+project(HushMoney VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
     AUTHOR "evodube"
     USE_ADDRESS_LIBRARY
     SOURCES src/main.cpp src/Config.cpp src/Hush.cpp src/Menu.cpp src/Fines.cpp
-            src/Util.cpp src/Law.cpp src/Justice.cpp src/Contracts.cpp src/Watch.cpp src/Posters.cpp)
+            src/Util.cpp src/Law.cpp src/Justice.cpp src/Contracts.cpp src/Watch.cpp src/Posters.cpp src/Notices.cpp)
 
 target_include_directories(${PROJECT_NAME} PRIVATE src extern/SKSEMenuFramework)
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)

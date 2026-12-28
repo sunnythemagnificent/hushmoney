@@ -4,6 +4,7 @@
 #include "EspIds.h"
 #include "Justice.h"
 #include "Law.h"
+#include "Notices.h"
 #include "Util.h"
 
 namespace Contracts
@@ -66,14 +67,15 @@ namespace Contracts
 			return fmt::format("{} the {}", kNames[Util::Roll(0, static_cast<int>(std::size(kNames)) - 1)], a_title);
 		}
 
-		void Take(RE::FormID a_hold, bool a_alive)
+		// spawns the target and opens the bounty's quest; a_posted: on a board, not yet taken
+		bool Take(RE::FormID a_hold, bool a_alive, bool a_posted)
 		{
-			const auto* where = Hideout();
-			const auto  name = Name(a_alive ? "Thief" : "Murderer");
-			auto*       target = Spawn(name, where);
+			const int slot = Notices::FreeSlot();
+			auto*     where = slot ? Hideout() : nullptr;
+			const auto name = Name(a_alive ? "Thief" : "Murderer");
+			auto*      target = where ? Spawn(name, where) : nullptr;
 			if (!target) {
-				Util::Notify("The notice is out of date.");
-				return;
+				return false;
 			}
 			Law::Contract c;
 			c.target = target->GetFormID();
@@ -81,8 +83,15 @@ namespace Contracts
 			c.alive = a_alive ? 1 : 0;
 			c.reward = a_alive ? 500 : 800;
 			c.title = name;
+			c.slot = static_cast<std::uint32_t>(slot);
+			c.done = a_posted ? 4 : 0;
+			c.posted = Util::Days();
+			Notices::Start(c, target, where);
 			Law::Get().contracts.push_back(c);
-			Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.", name, where->GetName()));
+			if (!a_posted) {
+				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.", name, where->GetName()));
+			}
+			return true;
 		}
 
 		void Wrongful(float a_now)
@@ -365,20 +374,32 @@ namespace Contracts
 		// the Missives board, when the mod is there: reading it shows the crime notices too
 		void Offer(RE::FormID a_hold)
 		{
-			const auto open = std::count_if(Law::Get().contracts.begin(), Law::Get().contracts.end(), Open);
-			if (open >= 3) {
+			const auto& all = Law::Get().contracts;
+			const bool  posted = std::any_of(all.begin(), all.end(), [](const Law::Contract& c) { return c.done == 4; });
+			if (!Notices::FreeSlot() && !posted) {
 				Util::Notify("\"Finish the ones you have first.\"");
 				return;
 			}
 			Util::Ask("Bounties:", { "A thief, wanted alive (500 gold, half if dead)", "A murderer, dead or alive (800 gold)", "Not today" },
 				[a_hold](int i) {
-					if (i == 0 || i == 1) {
-						Take(a_hold, i == 0);
+					if (i != 0 && i != 1) {
+						return;
+					}
+					// the same bounty already posted on a board is simply taken up
+					for (auto& c : Law::Get().contracts) {
+						if (c.done == 4 && (c.alive != 0) == (i == 0)) {
+							c.done = 0;
+							Util::Notify(fmt::format("Bounty taken: {}.", c.title));
+							return;
+						}
+					}
+					if (!Take(a_hold, i == 0, false)) {
+						Util::Notify("\"Nothing like that just now.\"");
 					}
 				});
 		}
 
-		std::string Notices()
+		std::string CrimeNews()
 		{
 			auto*       player = RE::PlayerCharacter::GetSingleton();
 			std::string text;
@@ -404,17 +425,11 @@ namespace Contracts
 			return text.empty() ? "No crimes worth a notice." : text;
 		}
 
-		void Board()  // notices, and the bounties pinned beside them
+		void Board()  // the crime notices; the bounties are papers inside
 		{
-			const auto hold = Law::Get().hold;
-			const bool bounties = hold && Config::Get().bounties;
-			const auto text = Config::Get().announcements ? Notices() : std::string("Bounties posted here.");
-			Util::Ask(text, bounties ? std::vector<std::string>{ "Close", "See the bounties" } : std::vector<std::string>{ "Close" },
-				[hold](int i) {
-					if (i == 1) {
-						Offer(hold);
-					}
-				});
+			if (Config::Get().announcements && !Law::Get().cases.empty()) {
+				Util::Ask(CrimeNews(), { "Close" }, [](int) {});
+			}
 		}
 
 		class BoardSink : public RE::BSTEventSink<RE::TESActivateEvent>
@@ -435,6 +450,13 @@ namespace Contracts
 				return RE::BSEventNotifyControl::kContinue;
 			}
 		};
+	}
+
+	void Post(RE::FormID a_hold, bool a_alive)
+	{
+		if (Config::Get().bounties) {
+			Take(a_hold, a_alive, true);
+		}
 	}
 
 	void OnDataLoaded()
@@ -482,7 +504,7 @@ namespace Contracts
 	void News(RE::Actor*)
 	{
 		if (Config::Get().announcements) {
-			Util::Ask(Notices(), { "Close" }, [](int) {});
+			Util::Ask(CrimeNews(), { "Close" }, [](int) {});
 		}
 	}
 
@@ -521,14 +543,14 @@ namespace Contracts
 		last = a_speaker;
 		when = now;
 		// no nagging when your hands are already full
-		if (std::count_if(Law::Get().contracts.begin(), Law::Get().contracts.end(), Open) < 3) {
+		if (Notices::FreeSlot() != 0) {
 			Bounties(a);
 		}
 	}
 
 	bool CanTurnIn()
 	{
-		return std::any_of(Law::Get().contracts.begin(), Law::Get().contracts.end(), [](const Law::Contract& c) { return !Open(c); });
+		return std::any_of(Law::Get().contracts.begin(), Law::Get().contracts.end(), [](const Law::Contract& c) { return c.done == 1 || c.done == 2; });
 	}
 
 	void TurnIn(RE::Actor*)
@@ -536,7 +558,7 @@ namespace Contracts
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		auto* gold = RE::TESForm::LookupByID<RE::TESBoundObject>(0xF);
 		std::erase_if(Law::Get().contracts, [&](const Law::Contract& c) {
-			if (Open(c)) {
+			if (c.done != 1 && c.done != 2) {
 				return false;
 			}
 			if (c.done == 1) {  // the captive has to be here
@@ -560,6 +582,7 @@ namespace Contracts
 			}
 			player->AddObjectToContainer(gold, nullptr, pay, nullptr);
 			Util::Notify(fmt::format("{} gold for {}.", pay, c.title));
+			Notices::Finish(c, true);
 			return true;
 		});
 	}

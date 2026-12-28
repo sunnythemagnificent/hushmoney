@@ -37,10 +37,10 @@ Built on top of Hush Money; each part can be switched off under `[Law]` in `Hush
 - **Holds** differ by race, war side, who holds the hold, College, vampirism and summoning, and Thane status. Word of serious crimes reaches other holds. Cold murders can reopen. In Riften the Guild can lose a file.
 - **Sentences**: serve or work (smaller skill loss, a cellmate's tip), longer for murder, repeat offences and for elves and Argonians in Windhelm, shorter for a Thane. The Guild's rescue costs a Delvin or Vex job. Solitude takes extra gold.
 - **Wrongful accusations**: a dropped scrap, witnesses, and a culprit carrying the goods.
-- **Notices**: guards, wanted posters near guards and innkeepers, and a Missives board (which also offers bounties).
-- **Bounties**: alive (walk them in) or a head in a sack. **Hunters** come after you for serious crimes.
+- **Notices**: guards, wanted posters near guards and innkeepers, and a Missives board.
+- **Bounties**: alive (walk them in) or a head in a sack. Each is a journal quest with a marker, and Missives boards get them as notices to take. **Hunters** come after you for serious crimes.
 
-Not built: bounties as real Missives notices, The Courier, new voiced lines.
+Not built: The Courier, new voiced lines.
 
 ## How it works
 

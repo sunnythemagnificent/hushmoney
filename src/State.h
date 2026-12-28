@@ -74,8 +74,14 @@ namespace Law
 		RE::FormID    hold = 0;
 		std::uint32_t alive = 0;  // wanted alive (a kill pays half)
 		std::int32_t  reward = 0;
-		std::uint32_t done = 0;  // 0 open, 1 taken alive, 2 proof of a kill in hand
+		std::uint32_t done = 0;  // 0 open, 1 taken alive, 2 proof in hand, 3 sack on the body, 4 posted, not taken
 		std::string   title;
+		std::uint32_t slot = 0;     // its journal quest, 1-3 (0: none)
+		RE::FormID    note = 0;     // the paper on the board
+		RE::FormID    board = 0;
+		RE::FormID    place = 0;    // where they were last seen
+		float         posted = 0.0f;
+		std::uint32_t shown = 0;    // the objective last put in the journal
 	};
 
 	struct Body  // a killing nobody saw
@@ -131,6 +137,7 @@ namespace Law
 		RE::FormID            scrap = 0;    // a clue lying about
 		RE::FormID            oddCell = 0;  // where someone saw you acting oddly, and when
 		float                 oddDay = -10.0f;
+		float                 nextNotice = 0.0f;
 	};
 
 	State& Get();

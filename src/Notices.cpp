@@ -1,0 +1,314 @@
+// Crime and law layer on Hush Money. GPL-3.0 (LICENSE.txt).
+//
+// Each bounty has one of three quests of ours, with the target and its last known place forced into its aliases, so it
+// shows in the journal with a map marker. Near a Missives board (a container from a Missives plugin) up to two bounties
+// are posted as notes inside it, as Missives does its own; taking the note takes the bounty.
+#include "Notices.h"
+#include "Contracts.h"
+#include "EspIds.h"
+#include "Law.h"
+#include "Util.h"
+
+namespace Notices
+{
+	namespace
+	{
+		RE::TESQuest*      g_quests[EspIds::kBountySlots]{};
+		RE::TESObjectBOOK* g_books[EspIds::kBountySlots * 2]{};
+		float              g_scan = 0.0f;
+
+		RE::TESQuest* Quest(const Law::Contract& c)
+		{
+			return c.slot >= 1 && c.slot <= EspIds::kBountySlots ? g_quests[c.slot - 1] : nullptr;
+		}
+
+		RE::TESObjectBOOK* Book(const Law::Contract& c)
+		{
+			return c.slot >= 1 && c.slot <= EspIds::kBountySlots ? g_books[(c.slot - 1) * 2 + (c.alive ? 0 : 1)] : nullptr;
+		}
+
+		// a Papyrus native with no C++ counterpart, on a form or an alias
+		void Call(RE::VMTypeID a_type, const void* a_object, const char* a_script, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
+		{
+			auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
+			if (policy && a_object) {
+				const auto handle = policy->GetHandleForObject(a_type, a_object);
+				RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
+				vm->DispatchMethodCall(handle, a_script, a_fn, a_args, cb);
+			}
+		}
+
+		void OnQuest(RE::TESQuest* q, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
+		{
+			Call(static_cast<RE::VMTypeID>(RE::TESQuest::FORMTYPE), q, "Quest", a_fn, a_args);
+		}
+
+		void Objective(RE::TESQuest* q, int a_index, bool a_done)
+		{
+			if (a_done) {
+				OnQuest(q, "SetObjectiveCompleted", RE::MakeFunctionArguments(std::int32_t{ a_index }, true));
+			} else {
+				OnQuest(q, "SetObjectiveDisplayed", RE::MakeFunctionArguments(std::int32_t{ a_index }, true, true));
+			}
+		}
+
+		const char* PlaceOf(const Law::Contract& c)
+		{
+			auto* l = c.place ? RE::TESForm::LookupByID<RE::BGSLocation>(c.place) : nullptr;
+			return l && l->GetName() && *l->GetName() ? l->GetName() : "the wilds";
+		}
+
+		// names and objective text aren't saved with the game: put them on again as needed
+		void Text(const Law::Contract& c)
+		{
+			auto* q = Quest(c);
+			if (auto* book = Book(c)) {
+				book->fullName = fmt::format("Bounty: {}", c.title).c_str();
+			}
+			if (!q) {
+				return;
+			}
+			q->fullName = fmt::format("Bounty: {}", c.title).c_str();
+			for (auto* o : q->objectives) {
+				if (!o) {
+					continue;
+				}
+				if (o->index == 10) {
+					o->displayText = c.alive ? fmt::format("Bring in {} alive. Last seen at {}", c.title, PlaceOf(c)).c_str() :
+					                           fmt::format("Bring in {}, or proof of the kill. Last seen at {}", c.title, PlaceOf(c)).c_str();
+				} else if (o->index == 20) {
+					o->displayText = fmt::format("Collect the {} bounty from a hold guard", c.title).c_str();
+				}
+			}
+		}
+
+		// the journal follows the contract
+		void Journal(Law::Contract& c)
+		{
+			auto* q = Quest(c);
+			if (!q || c.done == 4 || !q->IsRunning()) {
+				return;
+			}
+			const std::uint32_t want = c.done == 1 || c.done == 2 ? 20u : 10u;
+			if (c.shown == want) {
+				return;
+			}
+			if (c.shown == 0) {
+				OnQuest(q, "SetCurrentStageID", RE::MakeFunctionArguments(std::int32_t{ 10 }));
+				OnQuest(q, "SetActive", RE::MakeFunctionArguments(true));
+			}
+			if (want == 20) {
+				Objective(q, 10, true);
+			} else if (c.shown == 20) {  // a captive who died on the way: back to looking
+				OnQuest(q, "SetObjectiveCompleted", RE::MakeFunctionArguments(std::int32_t{ 10 }, false));
+				OnQuest(q, "SetObjectiveDisplayed", RE::MakeFunctionArguments(std::int32_t{ 20 }, false, false));
+			}
+			Objective(q, static_cast<int>(want), false);
+			c.shown = want;
+		}
+
+		void Delete(RE::FormID a_ref)
+		{
+			if (auto* ref = a_ref ? RE::TESForm::LookupByID<RE::TESObjectREFR>(a_ref) : nullptr) {
+				ref->Disable();
+				ref->SetDelete(true);
+			}
+		}
+
+		void TakeDown(const Law::Contract& c)  // a notice nobody took
+		{
+			auto* board = c.board ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.board) : nullptr;
+			if (auto* book = Book(c); board && book) {
+				board->RemoveItem(book, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+			}
+			if (auto* target = Util::ActorByID(c.target)) {
+				target->Disable();
+				target->SetDelete(true);
+			}
+			if (auto* q = Quest(c)) {
+				q->Stop();
+			}
+		}
+
+		void Pin(Law::Contract& c, RE::TESObjectREFR* a_board)
+		{
+			auto* q = Quest(c);
+			auto* book = Book(c);
+			if (!q || !book) {
+				return;
+			}
+			auto note = a_board->PlaceObjectAtMe(book, true);
+			if (!note) {
+				return;
+			}
+			c.note = note->GetFormID();
+			c.board = a_board->GetFormID();
+			q->ForceRefIntoAlias(1, note.get());
+			Call(static_cast<RE::VMTypeID>(RE::TESObjectREFR::FORMTYPE), a_board, "ObjectReference", "AddItem",
+				RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(note.get()), std::int32_t{ 1 }, true));
+		}
+
+		std::vector<RE::TESObjectREFR*> Boards()
+		{
+			std::vector<RE::TESObjectREFR*> out;
+			auto*                           player = RE::PlayerCharacter::GetSingleton();
+			if (auto* tes = RE::TES::GetSingleton()) {
+				tes->ForEachReferenceInRange(player, 5000.0f, [&](RE::TESObjectREFR* ref) {
+					auto* base = ref ? ref->GetBaseObject() : nullptr;
+					if (base && base->Is(RE::FormType::Container)) {
+						auto*       file = base->GetFile(0);
+						const char* name = base->GetName();
+						if (file && name && std::string_view(file->GetFilename()).starts_with("Missives") &&
+							std::string_view(name).find("Board") != std::string_view::npos && !ref->IsDisabled()) {
+							out.push_back(ref);
+						}
+					}
+					return RE::BSContainer::ForEachResult::kContinue;
+				});
+			}
+			return out;
+		}
+	}
+
+	void OnDataLoaded()
+	{
+		auto* dh = RE::TESDataHandler::GetSingleton();
+		for (int i = 0; i < EspIds::kBountySlots; ++i) {
+			g_quests[i] = dh->LookupForm<RE::TESQuest>(EspIds::kBountyQuest + i, EspIds::kPlugin);
+		}
+		// notices look like the game's own notes
+		RE::TESObjectBOOK* like = nullptr;
+		for (auto* book : dh->GetFormArray<RE::TESObjectBOOK>()) {
+			const char* model = book ? book->GetModel() : nullptr;
+			std::string lower = model ? model : "";
+			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+			if (lower.find("note") != std::string::npos && book->data.type.underlying() == 255) {
+				like = book;
+				break;
+			}
+		}
+		for (int i = 0; i < EspIds::kBountySlots * 2; ++i) {
+			g_books[i] = dh->LookupForm<RE::TESObjectBOOK>(EspIds::kNotice + i, EspIds::kPlugin);
+			if (g_books[i] && like) {
+				g_books[i]->SetModel(like->GetModel());
+				g_books[i]->inventoryModel = like->inventoryModel;
+			}
+		}
+	}
+
+	int FreeSlot()
+	{
+		for (std::uint32_t slot = 1; slot <= EspIds::kBountySlots; ++slot) {
+			const auto& all = Law::Get().contracts;
+			if (std::none_of(all.begin(), all.end(), [slot](const Law::Contract& c) { return c.slot == slot; })) {
+				return static_cast<int>(slot);
+			}
+		}
+		return 0;
+	}
+
+	void Start(Law::Contract& c, RE::Actor* a_target, RE::BGSLocation* a_where)
+	{
+		auto* q = Quest(c);
+		c.place = a_where ? a_where->GetFormID() : 0;
+		if (!q) {
+			return;
+		}
+		// the slot's last bounty is cleared away first
+		q->Stop();
+		q->Reset();
+		bool result = false;
+		q->EnsureQuestStarted(result, true);
+		q->ForceRefIntoAlias(0, a_target);
+		for (auto* alias : q->aliases) {
+			if (alias && alias->aliasID == 2 && a_where) {
+				Call(alias->GetVMTypeID(), alias, "LocationAlias", "ForceLocationTo", RE::MakeFunctionArguments(static_cast<RE::BGSLocation*>(a_where)));
+			}
+		}
+		Text(c);
+		if (!result) {
+			spdlog::warn("Bounty quest {} did not start", c.slot);
+		}
+	}
+
+	void Finish(const Law::Contract& c, bool a_paid)
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (auto* book = Book(c)) {
+			const auto have = player->GetInventoryCounts()[book];
+			if (have > 0) {
+				player->RemoveItem(book, have, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+			}
+		}
+		if (auto* q = Quest(c); q && a_paid) {
+			Objective(q, 20, true);
+			OnQuest(q, "CompleteQuest", RE::MakeFunctionArguments());
+		}
+		Delete(c.note);
+	}
+
+	void Update(float a_now)
+	{
+		auto& s = Law::Get();
+		auto* player = RE::PlayerCharacter::GetSingleton();
+
+		// notes taken off the board, and old ones nobody wanted
+		std::erase_if(s.contracts, [&](Law::Contract& c) {
+			if (c.done != 4) {
+				return false;
+			}
+			auto* book = Book(c);
+			if (book && player->GetInventoryCounts()[book] > 0) {
+				c.done = 0;
+				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.", c.title, PlaceOf(c)));
+				return false;
+			}
+			auto* target = Util::ActorByID(c.target);
+			if (a_now - c.posted > 4.0f || (target && target->IsDead())) {
+				TakeDown(c);
+				return true;
+			}
+			return false;
+		});
+
+		for (auto& c : s.contracts) {
+			Text(c);
+			Journal(c);
+		}
+
+		if ((g_scan += 1.0f) < 5.0f) {
+			return;
+		}
+		g_scan = 0.0f;
+		if (!s.hold) {
+			return;
+		}
+		const auto boards = Boards();
+		if (boards.empty()) {
+			return;
+		}
+		if (a_now >= s.nextNotice) {
+			// once a day: one of each kind, leaving a slot for whatever a guard or innkeeper offers
+			for (const bool alive : { true, false }) {
+				int  posted = 0;
+				bool already = false;
+				for (const auto& c : s.contracts) {
+					if (c.done == 4) {
+						++posted;
+						already = already || (c.alive != 0) == alive;
+					}
+				}
+				if (!already && posted < 2 && FreeSlot() != 0) {
+					Contracts::Post(s.hold, alive);
+				}
+			}
+			s.nextNotice = a_now + 1.0f;
+		}
+		for (auto& c : s.contracts) {
+			if (c.done == 4 && !c.note && c.hold == s.hold) {
+				Pin(c, boards.front());
+			}
+		}
+	}
+}

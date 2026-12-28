@@ -13,4 +13,5 @@ namespace Contracts
 	void Interview(RE::Actor* a_who);   // "Did you see anything strange?"
 	bool CanInterview();
 	bool CanTurnIn();
+	void Post(RE::FormID a_hold, bool a_alive);  // a bounty for a board, not yet taken
 }

@@ -1,0 +1,14 @@
+// Crime and law layer on Hush Money. GPL-3.0 (LICENSE.txt).
+// Bounties as quests in the journal, and as notices on a Missives board.
+#pragma once
+#include "State.h"
+
+namespace Notices
+{
+	void OnDataLoaded();
+	void Update(float a_now);
+
+	int  FreeSlot();  // 1-3, or 0
+	void Start(Law::Contract& a_contract, RE::Actor* a_target, RE::BGSLocation* a_where);  // the quest behind a new bounty
+	void Finish(const Law::Contract& a_contract, bool a_paid);
+}

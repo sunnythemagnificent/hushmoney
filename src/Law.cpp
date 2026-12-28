@@ -8,6 +8,7 @@
 #include "Config.h"
 #include "Contracts.h"
 #include "Justice.h"
+#include "Notices.h"
 #include "Posters.h"
 #include "Util.h"
 #include "Watch.h"
@@ -17,7 +18,7 @@ namespace Law
 	namespace
 	{
 		constexpr std::uint32_t kRec = 'LAWS';
-		constexpr std::uint32_t kVersion = 2;
+		constexpr std::uint32_t kVersion = 3;
 
 		// crime factions
 		constexpr RE::FormID kWhiterun = 0x000267EA, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kRift = 0x0002816B,
@@ -551,6 +552,13 @@ namespace Law
 			}
 			List(io, s.convictions, [&](std::pair<RE::FormID, std::uint32_t>& c) { io.Form(c.first); io(c.second); });
 			io.Form(s.hold); io.Form(s.scrap); io.Form(s.oddCell); io(s.oddDay);
+			if (io.version < 3) {
+				return;
+			}
+			io(s.nextNotice);
+			for (auto& c : s.contracts) {
+				io(c.slot); io.Form(c.note); io.Form(c.board); io.Form(c.place); io(c.posted); io(c.shown);
+			}
 		}
 	}
 
@@ -860,6 +868,7 @@ namespace Law
 		Justice::OnDataLoaded();
 		Posters::OnDataLoaded();
 		Watch::OnDataLoaded();
+		Notices::OnDataLoaded();
 	}
 
 	void Update(float a_delta)
@@ -887,6 +896,7 @@ namespace Law
 		Justice::Update(now);
 		Contracts::Update(now);
 		Posters::Update(now);
+		Notices::Update(now);
 		g_tick = 0.0f;
 	}
 
