@@ -107,7 +107,7 @@ namespace Justice
 					a->MoveTo(home);
 					a->EvaluatePackage(false, false);
 					// they find out if they saw you point, or if a guard lets it slip
-					if (f.knows || RE::BSTRandomWrapper::Get(0, 99) < 30) {
+					if (f.knows || Util::Roll(0, 99) < 30) {
 						Util::Papyrus(a, "SetRelationshipRank",
 							RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton()), std::int32_t{ -1 }));
 						Util::Notify(fmt::format("{} is out of jail, and knows who put them there.", Util::NameOf(a)));

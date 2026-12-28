@@ -2,6 +2,7 @@
 #include "Contracts.h"
 #include "Config.h"
 #include "EspIds.h"
+#include "Justice.h"
 #include "Law.h"
 #include "Util.h"
 
@@ -28,7 +29,7 @@ namespace Contracts
 					camps.push_back(l);
 				}
 			}
-			return camps.empty() ? nullptr : camps[RE::BSTRandomWrapper::Get(0, static_cast<int>(camps.size()) - 1)];
+			return camps.empty() ? nullptr : camps[Util::Roll(0, static_cast<int>(camps.size()) - 1)];
 		}
 
 		RE::Actor* Spawn(const std::string& a_name, const RE::BGSLocation* a_where)
@@ -60,7 +61,7 @@ namespace Contracts
 
 		std::string Name(const char* a_title)
 		{
-			return fmt::format("{} the {}", kNames[RE::BSTRandomWrapper::Get(0, static_cast<int>(std::size(kNames)) - 1)], a_title);
+			return fmt::format("{} the {}", kNames[Util::Roll(0, static_cast<int>(std::size(kNames)) - 1)], a_title);
 		}
 
 		void Take(RE::FormID a_hold, bool a_alive)
@@ -99,7 +100,7 @@ namespace Contracts
 			// rare, and likelier where the guards are biased or careless
 			const auto id = hold->GetFormID();
 			const int  chance = (id == 0x267E3 || id == 0x29DB0 || id == 0x2816C || id == 0x2816E) ? 12 : 5;
-			if (first || RE::BSTRandomWrapper::Get(0, 99) >= static_cast<int>(chance * Law::Bias(id))) {
+			if (first || Util::Roll(0, 99) >= static_cast<int>(chance * Law::Bias(id))) {
 				return;
 			}
 			if (std::any_of(s.cases.begin(), s.cases.end(), [](const Law::Case& c) { return c.innocent && c.stage != Law::Stage::kClosed; })) {
@@ -137,10 +138,12 @@ namespace Contracts
 				}
 				auto* a = Util::ActorByID(c.culprit);
 				if (a && a->IsDead()) {
-					c.stage = Law::Stage::kClosed;
-					if (auto* hold = RE::TESForm::LookupByID<RE::TESFaction>(c.hold)) {
-						RE::PlayerCharacter::GetSingleton()->SetCrimeGoldValue(hold, false, 0);
+					// only this case's share of the bounty comes off
+					if (auto* hold = RE::TESForm::LookupByID<RE::TESFaction>(c.hold); hold && c.stage == Law::Stage::kWanted) {
+						RE::PlayerCharacter::GetSingleton()->ModCrimeGoldValue(hold, false, -c.bounty);
+						Justice::Settled(hold);
 					}
+					c.stage = Law::Stage::kClosed;
 					Util::Notify("You found the real culprit, with the stolen goods still on them. Your name is clear.");
 				}
 			}
@@ -415,7 +418,7 @@ namespace Contracts
 			}
 			g_asked.insert(a_who->GetFormID());
 			auto* culprit = Util::ActorByID(c.culprit);
-			if (!culprit || RE::BSTRandomWrapper::Get(0, 99) < 35) {
+			if (!culprit || Util::Roll(0, 99) < 35) {
 				Util::Notify("\"Didn't see a thing.\"");
 				return;
 			}

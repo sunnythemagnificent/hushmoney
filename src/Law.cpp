@@ -36,6 +36,7 @@ namespace Law
 		float g_tick = 0.0f;
 		bool  g_asking = false;
 		float g_askingSince = 0.0f;
+		float g_lastDay = -1.0f;
 
 		struct HoldInfo
 		{
@@ -138,7 +139,7 @@ namespace Law
 					return;
 				}
 				const float speech = RE::PlayerCharacter::GetSingleton()->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech);
-				if (RE::BSTRandomWrapper::Get(0, 99) < 25 + static_cast<int>(speech / 2.0f)) {
+				if (Util::Roll(0, 99) < 25 + static_cast<int>(speech / 2.0f)) {
 					const bool watching = target->GetPosition().GetDistance(RE::PlayerCharacter::GetSingleton()->GetPosition()) < 600.0f;
 					Justice::Frame(target, c->hold, watching);
 					Util::Notify(fmt::format("The guards take {} away.", Util::NameOf(target)));
@@ -169,7 +170,7 @@ namespace Law
 						return;
 					}
 					const int speech = static_cast<int>(player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech));
-					const int roll = RE::BSTRandomWrapper::Get(0, 99);
+					const int roll = Util::Roll(0, 99);
 					if (i != 3 && a_clues > 1 && Stolen(c) > 0) {
 						MakeWanted(*c, "The search turns up what was taken.");
 						return;
@@ -279,7 +280,8 @@ namespace Law
 				}
 				const bool match = Matches(c.looks);
 				const bool scene = NearScene(c);
-				const int  clues = (match ? 1 : 0) + (scene ? 1 : 0) + (c.stage == Stage::kSuspect ? 1 : 0);
+				const bool goods = c.owner && Stolen(&c) > 0;
+				const int  clues = (match ? 1 : 0) + (scene ? 1 : 0) + (goods ? 1 : 0) + (c.stage == Stage::kSuspect ? 1 : 0);
 				if (clues == 0) {
 					continue;
 				}
@@ -563,9 +565,8 @@ namespace Law
 		const float now = Util::Days();
 		if (Config::Get().investigations) {
 			// suspicion is per game hour, so sleeping and waiting count
-			static float last = now;
-			const float  hours = std::clamp((now - last) * 24.0f, 0.0f, 240.0f);
-			last = now;
+			const float hours = g_lastDay < 0.0f ? 0.0f : std::clamp((now - g_lastDay) * 24.0f, 0.0f, 240.0f);
+			g_lastDay = now;
 			for (auto& c : g_state.cases) {
 				if ((c.stage == Stage::kReported || c.stage == Stage::kSuspect) && !c.looks.faceHidden && !c.innocent) {
 					c.suspicion += hours * 0.9f * Bias(c.hold);
@@ -601,5 +602,6 @@ namespace Law
 		g_state = {};
 		g_asking = false;
 		g_tick = 0.0f;
+		g_lastDay = -1.0f;
 	}
 }

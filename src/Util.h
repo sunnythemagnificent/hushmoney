@@ -12,6 +12,7 @@ namespace Util
 	// an int variable or property of a script on a form (0 when there's none)
 	int ScriptInt(RE::TESForm* a_form, const char* a_script, const char* a_name);
 
+	int                     Roll(int a_low, int a_high);  // both included
 	float                   Days();  // game days passed
 	std::string             NameOf(RE::Actor* a);
 	std::vector<RE::Actor*> Nearby(float a_radius);  // loaded, living people and creatures around the player

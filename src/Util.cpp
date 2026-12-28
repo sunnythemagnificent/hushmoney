@@ -78,6 +78,12 @@ namespace Util
 		return var && var->IsInt() ? var->GetSInt() : 0;
 	}
 
+	int Roll(int a_low, int a_high)
+	{
+		static std::mt19937 rng{ std::random_device{}() };
+		return std::uniform_int_distribution<int>(a_low, (std::max)(a_low, a_high))(rng);
+	}
+
 	float Days()
 	{
 		auto* cal = RE::Calendar::GetSingleton();

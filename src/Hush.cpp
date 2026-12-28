@@ -555,6 +555,8 @@ namespace Hush
 				auto* a = a_witnesses.front();
 				if (more) {
 					// (another theft on the same crime: no new message, the price in the dialogue says it)
+				} else if (Config::Get().travel) {
+					Notify(fmt::format("{} {}, and is off to tell the guards. Pay, persuade or stop {} first.", Name(a), Saw(a_type), Her(a)));
 				} else if (a_witnesses.size() == 1) {
 					Notify(fmt::format("{} {}! Pay {} off within {} seconds before {} tells the guards.", Name(a), Saw(a_type), Her(a),
 						Config::Get().windowSeconds, She(a)));
@@ -804,8 +806,10 @@ namespace Hush
 						if (a && a->Is3DLoaded() && w.travelled > 4.0f) {
 							arrived = recheck && Walk(w, a);
 						}
-						const bool far = !a || !a->Is3DLoaded() || !Util::NearestGuard(a, 6000.0f);
-						w.left = far ? Config::Get().townSeconds - w.travelled : (std::max)(w.left, 6.0f);
+						const bool nobody = !a || !a->Is3DLoaded() || !Util::NearestGuard(a, 6000.0f);
+						// (stuck on the way for twice that long: they manage it anyway)
+						w.left = nobody ? Config::Get().townSeconds - w.travelled :
+						               (std::min)((std::max)(w.left, 6.0f), 2.0f * Config::Get().townSeconds - w.travelled);
 					}
 					if (recheck) {
 						Wait(w);  // (their 3D may have loaded again, or a save restored them)
@@ -1031,7 +1035,7 @@ namespace Hush
 				}
 				const int speech = static_cast<int>(player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech));
 				const int odds = a_what == 0 ? 15 + speech / 2 : 25 + static_cast<int>(player->GetLevel()) * 2 - static_cast<int>(a->GetLevel());
-				if (RE::BSTRandomWrapper::Get(0, 99) < odds) {
+				if (Util::Roll(0, 99) < odds) {
 					Notify(fmt::format("{} decides to forget the whole thing.", Name(a)));
 					g_quiet.push_back({ r->faction, r->crimes, r->violent, kQuietSeconds });
 					for (auto& x : r->witnesses) {
