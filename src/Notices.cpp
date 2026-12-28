@@ -159,8 +159,13 @@ namespace Notices
 					if (base && base->Is(RE::FormType::Container)) {
 						auto*       file = base->GetFile(0);
 						const char* name = base->GetName();
-						if (file && name && std::string_view(file->GetFilename()).starts_with("Missives") &&
-							std::string_view(name).find("Board") != std::string_view::npos && !ref->IsDisabled()) {
+						auto*       container = base->As<RE::TESObjectCONT>();
+						const char* model = container ? container->GetModel() : nullptr;
+						std::string mesh = model ? model : "";
+						std::transform(mesh.begin(), mesh.end(), mesh.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+						const bool board = (name && std::string_view(name).find("Board") != std::string_view::npos) ||
+						                   mesh.find("missiveboard") != std::string::npos;
+						if (file && board && std::string_view(file->GetFilename()).starts_with("Missives") && !ref->IsDisabled()) {
 							out.push_back(ref);
 						}
 					}
