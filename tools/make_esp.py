@@ -38,15 +38,25 @@ LIFE_DETECTED = 0x00000146        # EFSH LifeDetected (Detect Life's glow)
 GOLD_GRADIENT = "Effects\\Gradients\\GradTurnMagic.dds"   # Turn Undead's golden palette
 
 # ---- our FormIDs (stable: voice files are named after the INFO ids, so never renumber; add new ones at the end)
-IDS = {"Quest": 0x800, "Price": 0x801, "Faction": 0x802, "Glow": 0x803, "GuardBounty": 0x804}
+IDS = {"Quest": 0x800, "Price": 0x801, "Faction": 0x802, "Glow": 0x803, "GuardBounty": 0x804,
+       "Interview": 0x805, "TurnIn": 0x806, "Sack": 0x807, "NoHead": 0x808, "NoHeadAA": 0x809, "NoHeadKhajiitAA": 0x80A,
+       "NoHeadArgonianAA": 0x80B}
 TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Broke's with the price)
     ("pay", "HM_Pay", "top", "Here's the gold. You didn't see anything."),
     ("broke", "HM_Broke", "top", "I don't have that much on me."),
     ("refuse", "HM_Refuse", "top", "I'm not paying you anything."),
     ("bounty", "HM_Bounty", "top", "I'd like to pay my bounty."),   # any hold guard, when you have one with their hold
+    ("charm", "HM_Charm", "top", "Come on. There's no need to bring the guards into this. (Persuade)"),
+    ("threat", "HM_Threat", "top", "Say one word and you'll regret it. (Intimidate)"),
+    ("news", "HM_News", "top", "Any news of crimes around here?"),
+    ("bounts", "HM_Bounts", "top", "Any bounties going?"),
+    ("turnin", "HM_TurnIn", "top", "I've brought in your bounty."),
+    ("ask", "HM_Ask", "top", "Did you see anything strange lately?"),
 ]
-TOPIC_ID = {"pay": 0x811, "broke": 0x812, "refuse": 0x813, "bounty": 0x814}  # (0x810: HM_Hello, dropped)
-BRANCH_ID = {"pay": 0x821, "broke": 0x822, "refuse": 0x823, "bounty": 0x824}
+TOPIC_ID = {"pay": 0x811, "broke": 0x812, "refuse": 0x813, "bounty": 0x814,
+            "charm": 0x815, "threat": 0x816, "news": 0x817, "bounts": 0x818, "turnin": 0x819, "ask": 0x81A}  # (0x810: HM_Hello, dropped)
+BRANCH_ID = {"pay": 0x821, "broke": 0x822, "refuse": 0x823, "bounty": 0x824,
+             "charm": 0x825, "threat": 0x826, "news": 0x827, "bounts": 0x828, "turnin": 0x829, "ask": 0x82A}
 
 # INFOs: key, topic, flags, the NPC's line, emotion (type, value), seconds of silence for its voice file
 #   emotion: 0 Neutral 1 Anger 2 Disgust 3 Fear 4 Sad 5 Happy 6 Surprise
@@ -57,8 +67,15 @@ INFOS = [
     ("Broke1", "broke", GOODBYE, "Then the guards will be glad to hear about it.", (1, 40), 3.0),
     ("Refuse1", "refuse", GOODBYE, "Suit yourself. I'm telling the guards.", (1, 50), 2.6),
     ("Bounty1", "bounty", GOODBYE, "Your debt's paid. Now stay out of trouble.", (0, 50), 2.6),
+    ("Charm1", "charm", GOODBYE, "Hm. Let me think about that.", (0, 50), 2.4),
+    ("Threat1", "threat", GOODBYE, "Is that so?", (3, 50), 2.0),
+    ("News1", "news", GOODBYE, "Here's what's been posted.", (0, 50), 2.4),
+    ("Bounts1", "bounts", GOODBYE, "Take a look.", (0, 50), 2.0),
+    ("TurnIn1", "turnin", GOODBYE, "Good work. Here's what it's worth.", (5, 40), 2.6),
+    ("Ask1", "ask", GOODBYE, "Let me think.", (0, 50), 2.0),
 ]
-INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bounty1": 0x837}   # (0x830-0x832: the greetings, dropped)
+INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bounty1": 0x837,
+           "Charm1": 0x838, "Threat1": 0x839, "News1": 0x83A, "Bounts1": 0x83B, "TurnIn1": 0x83C, "Ask1": 0x83D}   # (0x830-0x832: the greetings, dropped)
 
 
 def fid(local): return M | local
@@ -91,7 +108,7 @@ def group(label, payload, gtype=0):
 
 
 # ---- conditions: func(p1) <op> value. op: 0 ==, 1 !=, 2 >, 3 >=, 4 <, 5 <=
-GET_ITEM_COUNT, GET_IN_FACTION = 47, 71
+GET_ITEM_COUNT, GET_IN_FACTION, GET_GLOBAL = 47, 71, 74
 RUN_ON_SUBJECT, RUN_ON_REFERENCE = 0, 2
 EQ, NE, GT, GE, LT, LE = 0, 1, 2, 3, 4, 5
 
@@ -119,7 +136,12 @@ def bounty_gold():  # the player can pay their bounty with the guard's hold (the
     return ctda(GET_ITEM_COUNT, GE, fid(IDS["GuardBounty"]), GOLD, run_on=RUN_ON_REFERENCE, ref=PLAYER_REF, use_global=True)
 
 
-CONDITIONS = {"pay": witness() + gold(GE), "broke": witness() + gold(LT), "refuse": witness(), "bounty": guard() + bounty_gold()}
+def flag(name):   # a global the DLL sets to 1 while the topic applies
+    return ctda(GET_GLOBAL, EQ, 1, fid(IDS[name]))
+
+
+CONDITIONS = {"charm": witness(), "threat": witness(), "news": guard(), "bounts": guard(), "turnin": guard() + flag("TurnIn"),
+              "ask": flag("Interview"), "pay": witness() + gold(GE), "broke": witness() + gold(LT), "refuse": witness(), "bounty": guard() + bounty_gold()}
 
 
 # ================================================================== the records
@@ -188,6 +210,41 @@ def guard_bounty_global():   # the bounty the guard you're facing would take (1e
     return record("GLOB", fid(IDS["GuardBounty"]), sub("EDID", zstr("HM_GuardBounty")) + sub("FNAM", b"f") + sub("FLTV", f32(1e9)))
 
 
+def flag_global(key, edid):
+    return record("GLOB", fid(IDS[key]), sub("EDID", zstr(edid)) + sub("FNAM", b"s") + sub("FLTV", f32(0)))
+
+
+def sack():   # the proof of a kill (the DLL gives it the model of a sack already in the game)
+    p = (sub("EDID", zstr("HM_ProofSack")) + sub("OBND", b"\0" * 12) + sub("FULL", zstr("Bounty Sack")) +
+         sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DATA", i32(0) + f32(3)))
+    return record("MISC", fid(IDS["Sack"]), p)
+
+
+# the neck stump left when the head goes in the sack: the game's own decapitation meshes, worn over head and hair
+HEADS = "Actors\\Character\\Character Assets\\"
+NOHEAD_SLOTS = (1 << 0) | (1 << 20)   # 30 head, 50 decapitated head
+HUMAN_RACES = [0x19, 0x131F0, 0x13741, 0x13742, 0x13743, 0x13744, 0x13747, 0x13748, 0x13749, 0x67CD8, 0x88794, 0x8883C,
+               0x8883D, 0x88840, 0x88844, 0x88846, 0x88884, 0xA82B9, 0xA82BA]
+ADDONS = [("NoHeadAA", 0x13746, HUMAN_RACES + [0x13746], "DecapitatedHeadGoreHumanoidMale_1.nif", "DecapitatedHeadGoreHumanoidFemale_1.nif"),
+          ("NoHeadKhajiitAA", 0x13745, [0x13745, 0x88845], "DecapitatedHeadMaleKhajiit_1.nif", "DecapitatedHeadFemaleKhajiit_1.nif"),
+          ("NoHeadArgonianAA", 0x13740, [0x13740, 0x8883A], "DecapitatedHeadMaleArgonian_1.nif", "DecapitatedHeadFemaleArgonian_1.nif")]
+
+
+def headless():
+    addons = b""
+    for key, race, races, male, female in ADDONS:
+        p = (sub("EDID", zstr("HM_" + key)) + sub("BOD2", u32(NOHEAD_SLOTS) + u32(2)) + sub("RNAM", u32(race)) +
+             sub("DNAM", bytes.fromhex("0a0a020200004c170000803f")) + sub("MOD2", zstr(HEADS + male)) +
+             sub("MOD3", zstr(HEADS + female)))
+        p += b"".join(sub("MODL", u32(r)) for r in races)
+        addons += record("ARMA", fid(IDS[key]), p)
+    p = (sub("EDID", zstr("HM_NoHead")) + sub("OBND", b"\0" * 12) + sub("BOD2", u32(NOHEAD_SLOTS) + u32(2)) +
+         sub("RNAM", u32(0x19)) + sub("DESC", zstr("")))
+    p += b"".join(sub("MODL", u32(fid(IDS[a[0]]))) for a in ADDONS)
+    p += sub("DATA", i32(0) + f32(0)) + sub("DNAM", u32(0))
+    return record("ARMO", fid(IDS["NoHead"]), p, flags=0x4), addons   # 0x4: not playable
+
+
 def glow(vanilla):
     """The game's LifeDetected (Detect Life) shader, with Turn Undead's gold palette."""
     t, fl, d = vanilla
@@ -203,9 +260,13 @@ def glow(vanilla):
 
 
 def load_vanilla(data):
-    esm = ESM(os.path.join(data, "Skyrim.esm"))
+    # without the game's files, the shader is taken back from the plugin built from them before
+    if data is None:
+        esm, wanted = ESM(os.path.join(ROOT, PLUGIN)), fid(IDS["Glow"])
+    else:
+        esm, wanted = ESM(os.path.join(data, "Skyrim.esm")), LIFE_DETECTED
     for k, t, off, size, fl, f, p in esm.walk():
-        if k == "R" and f == LIFE_DETECTED:
+        if k == "R" and f == wanted:
             return (t, fl, esm.payload(off))
     sys.exit("LifeDetected (EFSH 00000146) not found in Skyrim.esm")
 
@@ -213,7 +274,10 @@ def load_vanilla(data):
 def build(life_detected):
     global COUNT
     COUNT = 0
-    body = (group("GLOB", price_global() + guard_bounty_global()) + group("FACT", faction()) + group("EFSH", glow(life_detected)) +
+    armor, addons = headless()
+    globs = price_global() + guard_bounty_global() + flag_global("Interview", "HM_Interview") + flag_global("TurnIn", "HM_CanTurnIn")
+    body = (group("GLOB", globs) + group("FACT", faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack()) +
+            group("ARMA", addons) + group("ARMO", armor) +
             group("DIAL", dialogue()) + group("QUST", quest()) + group("DLBR", branches()))
     top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values()])
     hedr = struct.pack("<fiI", 1.70, COUNT, top_id + 1)
@@ -245,6 +309,8 @@ def write_ids():
         f"\tinline constexpr RE::FormID kGlow = 0x{IDS['Glow']:X};",
         f"\tinline constexpr RE::FormID kGuardBounty = 0x{IDS['GuardBounty']:X};",
     ]
+    for k in ("Interview", "TurnIn", "Sack", "NoHead"):
+        lines.append(f"\tinline constexpr RE::FormID k{k} = 0x{IDS[k]:X};")
     for k, edid, *_ in TOPICS:
         lines.append(f"\tinline constexpr RE::FormID kTopic{k.capitalize()} = 0x{TOPIC_ID[k]:X};")
     for k, *_ in INFOS:
@@ -254,9 +320,7 @@ def write_ids():
 
 
 def main():
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    esp = build(load_vanilla(sys.argv[1]))
+    esp = build(load_vanilla(sys.argv[1] if len(sys.argv) > 1 else None))
     open(os.path.join(ROOT, PLUGIN), "wb").write(esp)
     # start-game-enabled quests with dialogue need a SEQ file
     os.makedirs(os.path.join(ROOT, "SEQ"), exist_ok=True)

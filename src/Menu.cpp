@@ -101,6 +101,21 @@ namespace Menu
 			c |= UI::Checkbox("\"Ysolda takes the 50 gold. She saw nothing.\"", &v.msgPaid);
 			c |= UI::Checkbox("\"Ysolda told the guards. Bounty: 25 gold.\"", &v.msgReported);
 
+			UI::SeparatorText("Crime and law (switch one off to track down a problem)");
+			c |= UI::Checkbox("Witnesses walk to a guard", &v.travel);
+			c |= UI::Checkbox("Investigations (no instant bounty)", &v.investigations);
+			c |= UI::Checkbox("Guards question you", &v.questioning);
+			c |= UI::Checkbox("Hold, race, war and Thane differences", &v.holdBias);
+			c |= UI::Checkbox("Sentence choices (labour, Guild rescue)", &v.punishments);
+			c |= UI::Checkbox("Wrongful accusations", &v.wrongful);
+			c |= UI::Checkbox("Bounty hunters", &v.hunters);
+			c |= UI::Checkbox("Crime notices", &v.announcements);
+			c |= UI::Checkbox("Bounties on criminals", &v.bounties);
+			c |= UI::SliderInt("Seconds to reach town", &v.townSeconds, 20, 600);
+			c |= UI::SliderInt("Cold case, petty (days)", &v.coldPetty, 1, 60);
+			c |= UI::SliderInt("Cold case, serious (days)", &v.coldSerious, 1, 90);
+			c |= UI::SliderInt("Cold case, murder (days)", &v.coldMurder, 1, 180);
+
 			if (c) {
 				Config::Save();
 			}

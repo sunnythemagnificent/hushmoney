@@ -1,0 +1,15 @@
+// Crime and law layer on Hush Money. GPL-3.0 (LICENSE.txt).
+// Announcements, bounties on other criminals, wrongful accusations and their culprits, and bodies.
+#pragma once
+
+namespace Contracts
+{
+	void OnDataLoaded();
+	void Update(float a_now);
+	void News(RE::Actor* a_guard);      // "Any news?"
+	void Bounties(RE::Actor* a_guard);  // "Any bounties going?"
+	void TurnIn(RE::Actor* a_guard);    // "I've brought your bounty."
+	void Interview(RE::Actor* a_who);   // "Did you see anything strange?"
+	bool CanInterview();
+	bool CanTurnIn();
+}

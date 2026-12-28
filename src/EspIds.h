@@ -11,15 +11,31 @@ namespace EspIds
 	inline constexpr RE::FormID kWitnessFaction = 0x802;
 	inline constexpr RE::FormID kGlow = 0x803;
 	inline constexpr RE::FormID kGuardBounty = 0x804;
+	inline constexpr RE::FormID kInterview = 0x805;
+	inline constexpr RE::FormID kTurnIn = 0x806;
+	inline constexpr RE::FormID kSack = 0x807;
+	inline constexpr RE::FormID kNoHead = 0x808;
 	inline constexpr RE::FormID kTopicPay = 0x811;
 	inline constexpr RE::FormID kTopicBroke = 0x812;
 	inline constexpr RE::FormID kTopicRefuse = 0x813;
 	inline constexpr RE::FormID kTopicBounty = 0x814;
+	inline constexpr RE::FormID kTopicCharm = 0x815;
+	inline constexpr RE::FormID kTopicThreat = 0x816;
+	inline constexpr RE::FormID kTopicNews = 0x817;
+	inline constexpr RE::FormID kTopicBounts = 0x818;
+	inline constexpr RE::FormID kTopicTurnin = 0x819;
+	inline constexpr RE::FormID kTopicAsk = 0x81A;
 	inline constexpr RE::FormID kInfoPay1 = 0x833;
 	inline constexpr RE::FormID kInfoPay2 = 0x834;
 	inline constexpr RE::FormID kInfoBroke1 = 0x835;
 	inline constexpr RE::FormID kInfoRefuse1 = 0x836;
 	inline constexpr RE::FormID kInfoBounty1 = 0x837;
+	inline constexpr RE::FormID kInfoCharm1 = 0x838;
+	inline constexpr RE::FormID kInfoThreat1 = 0x839;
+	inline constexpr RE::FormID kInfoNews1 = 0x83A;
+	inline constexpr RE::FormID kInfoBounts1 = 0x83B;
+	inline constexpr RE::FormID kInfoTurnIn1 = 0x83C;
+	inline constexpr RE::FormID kInfoAsk1 = 0x83D;
 
 	// Skyrim.esm
 	inline constexpr RE::FormID kGold = 0x00000F;  // Gold001

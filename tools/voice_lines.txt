@@ -3,3 +3,9 @@ HM_Quest_HM_Pay_00000834_1.wav 2.6
 HM_Quest_HM_Broke_00000835_1.wav 3.0
 HM_Quest_HM_Refuse_00000836_1.wav 2.6
 HM_Quest_HM_Bounty_00000837_1.wav 2.6
+HM_Quest_HM_Charm_00000838_1.wav 2.4
+HM_Quest_HM_Threat_00000839_1.wav 2.0
+HM_Quest_HM_News_0000083A_1.wav 2.4
+HM_Quest_HM_Bounts_0000083B_1.wav 2.0
+HM_Quest_HM_TurnIn_0000083C_1.wav 2.6
+HM_Quest_HM_Ask_0000083D_1.wav 2.0

@@ -32,6 +32,19 @@ namespace Config
 		g_s.msgWarning = ReadBool("Messages", "Warning", d.msgWarning);
 		g_s.msgPaid = ReadBool("Messages", "Paid", d.msgPaid);
 		g_s.msgReported = ReadBool("Messages", "Reported", d.msgReported);
+		g_s.travel = ReadBool("Law", "Travel", d.travel);
+		g_s.investigations = ReadBool("Law", "Investigations", d.investigations);
+		g_s.questioning = ReadBool("Law", "Questioning", d.questioning);
+		g_s.holdBias = ReadBool("Law", "HoldBias", d.holdBias);
+		g_s.punishments = ReadBool("Law", "Punishments", d.punishments);
+		g_s.wrongful = ReadBool("Law", "Wrongful", d.wrongful);
+		g_s.hunters = ReadBool("Law", "Hunters", d.hunters);
+		g_s.announcements = ReadBool("Law", "Announcements", d.announcements);
+		g_s.bounties = ReadBool("Law", "Bounties", d.bounties);
+		g_s.townSeconds = std::clamp(ReadInt("Law", "TownSeconds", d.townSeconds), 20, 600);
+		g_s.coldPetty = std::clamp(ReadInt("Law", "ColdPetty", d.coldPetty), 1, 60);
+		g_s.coldSerious = std::clamp(ReadInt("Law", "ColdSerious", d.coldSerious), 1, 90);
+		g_s.coldMurder = std::clamp(ReadInt("Law", "ColdMurder", d.coldMurder), 1, 180);
 		spdlog::info("Settings: {} s to pay, price {}% of the bounty (at least {} gold); steal {}, pickpocket {}, trespass {}; glow {}; no jail on paying a fine {}",
 			g_s.windowSeconds, g_s.pricePercent, g_s.minimumPrice, g_s.steal, g_s.pickpocket, g_s.trespass, g_s.glow, g_s.noJailOnPayFine);
 	}
@@ -51,6 +64,19 @@ namespace Config
 		WriteBool("Messages", "Warning", g_s.msgWarning);
 		WriteBool("Messages", "Paid", g_s.msgPaid);
 		WriteBool("Messages", "Reported", g_s.msgReported);
+		WriteBool("Law", "Travel", g_s.travel);
+		WriteBool("Law", "Investigations", g_s.investigations);
+		WriteBool("Law", "Questioning", g_s.questioning);
+		WriteBool("Law", "HoldBias", g_s.holdBias);
+		WriteBool("Law", "Punishments", g_s.punishments);
+		WriteBool("Law", "Wrongful", g_s.wrongful);
+		WriteBool("Law", "Hunters", g_s.hunters);
+		WriteBool("Law", "Announcements", g_s.announcements);
+		WriteBool("Law", "Bounties", g_s.bounties);
+		Write("Law", "TownSeconds", std::to_string(g_s.townSeconds));
+		Write("Law", "ColdPetty", std::to_string(g_s.coldPetty));
+		Write("Law", "ColdSerious", std::to_string(g_s.coldSerious));
+		Write("Law", "ColdMurder", std::to_string(g_s.coldMurder));
 	}
 
 	const Settings& Get() { return g_s; }

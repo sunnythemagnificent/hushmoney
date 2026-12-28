@@ -7,6 +7,7 @@ namespace Hush
 	void Install();       // the co-save and the frame hook (at load)
 	void OnDataLoaded();  // our forms, the dialogue event
 	void OnGameLoaded();  // after a save loads or a new game starts
+	void Settled(RE::TESFaction* a_faction);  // we changed this bounty ourselves: not a new crime
 
 	struct WitnessRow
 	{

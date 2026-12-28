@@ -25,6 +25,20 @@ namespace Config
 		bool msgWarning = true;   // "Ysolda is about to tell the guards!" (5 seconds left)
 		bool msgPaid = true;      // "Ysolda takes the 50 gold. She saw nothing."
 		bool msgReported = true;  // "Ysolda told the guards. Bounty: 25 gold."
+		// [Law]
+		bool travel = true;          // witnesses walk to a guard (off: they report after the countdown)
+		int  townSeconds = 90;       // with no guard about, how long they take to reach one
+		bool investigations = true;  // a report opens a case instead of putting the bounty on
+		bool questioning = true;
+		bool holdBias = true;
+		bool punishments = true;
+		bool wrongful = true;
+		bool hunters = true;
+		bool announcements = true;
+		bool bounties = true;
+		int  coldPetty = 3;
+		int  coldSerious = 5;
+		int  coldMurder = 15;
 	};
 
 	void            Load();

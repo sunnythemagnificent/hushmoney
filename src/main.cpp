@@ -4,6 +4,7 @@
 #include "Menu.h"
 #include "Fines.h"
 #include "Hush.h"
+#include "Justice.h"
 
 namespace
 {
@@ -50,6 +51,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	Config::Load();
 	Hush::Install();
 	SKSE::GetPapyrusInterface()->Register(Fines::Register);
+	SKSE::GetPapyrusInterface()->Register(Justice::Register);
 	if (!SKSE::GetMessagingInterface()->RegisterListener(OnMessage)) {
 		spdlog::error("Could not register with the SKSE messaging interface");
 		return false;
