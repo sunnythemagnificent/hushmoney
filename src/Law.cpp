@@ -8,14 +8,16 @@
 #include "Config.h"
 #include "Contracts.h"
 #include "Justice.h"
+#include "Posters.h"
 #include "Util.h"
+#include "Watch.h"
 
 namespace Law
 {
 	namespace
 	{
 		constexpr std::uint32_t kRec = 'LAWS';
-		constexpr std::uint32_t kVersion = 1;
+		constexpr std::uint32_t kVersion = 2;
 
 		// crime factions
 		constexpr RE::FormID kWhiterun = 0x000267EA, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kRift = 0x0002816B,
@@ -60,6 +62,9 @@ namespace Law
 			const auto& s = Config::Get();
 			const int   severity = SeverityOf(c.kind);
 			float       days = static_cast<float>(severity == 0 ? s.coldPetty : severity == 1 ? s.coldSerious : s.coldMurder);
+			if (c.hold == kFalkreath && (c.kind == Kind::kMurder || c.kind == Kind::kGrave)) {
+				days *= 2.0f;
+			}
 			return c.hold == kHaafingar ? days * 1.5f : days;  // Solitude keeps records longest
 		}
 
@@ -80,9 +85,69 @@ namespace Law
 			return n;
 		}
 
+		bool HasTaken(const Case& c)
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			for (const auto id : c.taken) {
+				auto* f = id ? RE::TESForm::LookupByID<RE::TESBoundObject>(id) : nullptr;
+				if (f && player->GetInventoryCounts()[f] > 0) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		bool Evidence(const Case& c) { return (c.owner && Stolen(&c) > 0) || HasTaken(c); }
+
+		bool Race(RE::FormID a_race)
+		{
+			auto* race = RE::PlayerCharacter::GetSingleton()->GetRace();
+			return race && race->GetFormID() == a_race;
+		}
+
+		// summoned or raised things at your side, or a vampire: what Morthal and Dawnstar fear
+		bool DarkMagic()
+		{
+			auto* target = RE::PlayerCharacter::GetSingleton()->AsMagicTarget();
+			auto* effects = target ? target->GetActiveEffectList() : nullptr;
+			if (effects) {
+				for (auto* e : *effects) {
+					auto* base = e ? e->GetBaseObject() : nullptr;
+					if (base && (base->HasArchetype(RE::EffectSetting::Archetype::kSummonCreature) ||
+									base->HasArchetype(RE::EffectSetting::Archetype::kReanimate))) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		bool Disguised()  // an illusion on you blurs what people saw
+		{
+			auto* target = RE::PlayerCharacter::GetSingleton()->AsMagicTarget();
+			auto* effects = target ? target->GetActiveEffectList() : nullptr;
+			if (effects) {
+				for (auto* e : *effects) {
+					auto* base = e ? e->GetBaseObject() : nullptr;
+					if (base && (base->GetMagickSkill() == RE::ActorValue::kIllusion ||
+									base->HasArchetype(RE::EffectSetting::Archetype::kInvisibility))) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
 		bool Matches(const Looks& a_seen)
 		{
 			const Looks now = LooksNow();
+			// another shape or another body (werewolf, vampire lord) is someone else
+			if (a_seen.race && (a_seen.race != now.race || a_seen.female != now.female)) {
+				return false;
+			}
+			if (a_seen.weapon && a_seen.weapon == now.weapon) {
+				return true;
+			}
 			if (!a_seen.faceHidden && !now.faceHidden) {
 				return true;  // they saw your face, and there it is
 			}
@@ -111,13 +176,47 @@ namespace Law
 
 		void Answered() { g_asking = false; }
 
+		void Forget(Case& c)  // the marker at the scene
+		{
+			auto* ref = c.marker ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.marker) : nullptr;
+			if (ref) {
+				ref->Disable();
+				ref->SetDelete(true);
+			}
+			c.marker = 0;
+		}
+
+		// the guards finish looking into whoever you pointed at
+		void Verdict(Case& c)
+		{
+			auto* target = Util::ActorByID(c.accused);
+			c.accused = 0;
+			c.verdict = 0.0f;
+			if (!target || target->IsDead()) {
+				c.suspicion += 20.0f;
+				return;
+			}
+			const float speech = RE::PlayerCharacter::GetSingleton()->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech);
+			if (Util::Roll(0, 99) < 25 + static_cast<int>(speech / 2.0f)) {
+				const bool watching = target->GetPosition().GetDistance(RE::PlayerCharacter::GetSingleton()->GetPosition()) < 600.0f;
+				Justice::Frame(target, c.hold, watching);
+				Util::Notify(fmt::format("The guards take {} away for the {}.", Util::NameOf(target), Headline(c)));
+				c.stage = Stage::kClosed;
+			} else {
+				Util::Notify(fmt::format("{} has an alibi. The guards are looking at you again, harder.", Util::NameOf(target)));
+				c.suspicion += 45.0f;
+				c.stage = Stage::kSuspect;
+			}
+		}
+
 		void Blame(std::uint32_t a_case)
 		{
 			std::vector<RE::FormID>  who;
 			std::vector<std::string> names;
 			for (auto* a : Util::Nearby(2500.0f)) {
-				// never children, followers, guards or anyone the game needs alive
-				if (who.size() < 5 && Util::IsPerson(a) && !a->IsChild() && !a->IsPlayerTeammate() && !a->IsEssential() && !Util::IsGuard(a)) {
+				// never children, followers, guards, anyone the game needs alive or anyone holding up a quest
+				if (who.size() < 5 && Util::IsPerson(a) && !a->IsChild() && !a->IsPlayerTeammate() && !a->IsEssential() && !a->IsProtected() &&
+					!a->HasQuestObject() && !Util::IsGuard(a)) {
 					who.push_back(a->GetFormID());
 					names.push_back(Util::NameOf(a));
 				}
@@ -134,19 +233,14 @@ namespace Law
 				if (!c || i < 0 || i >= static_cast<int>(who.size())) {
 					return;
 				}
-				auto* target = Util::ActorByID(who[i]);
-				if (!target) {
-					return;
-				}
-				const float speech = RE::PlayerCharacter::GetSingleton()->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech);
-				if (Util::Roll(0, 99) < 25 + static_cast<int>(speech / 2.0f)) {
-					const bool watching = target->GetPosition().GetDistance(RE::PlayerCharacter::GetSingleton()->GetPosition()) < 600.0f;
-					Justice::Frame(target, c->hold, watching);
-					Util::Notify(fmt::format("The guards take {} away.", Util::NameOf(target)));
-					c->stage = Stage::kClosed;
-				} else {
-					Util::Notify(fmt::format("{} has an alibi. The guard's eyes come back to you.", Util::NameOf(target)));
-					c->suspicion += 45.0f;
+				c->accused = who[i];
+				c->verdict = Util::Days() + 0.1f;
+				Util::Notify("\"We'll look into it.\"");
+				// someone you point at within earshot knows who did it
+				if (auto* t = Util::ActorByID(who[i]);
+					t && t->GetPosition().GetDistance(RE::PlayerCharacter::GetSingleton()->GetPosition()) < 600.0f) {
+					Util::Papyrus(t, "SetRelationshipRank",
+						RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton()), std::int32_t{ -1 }));
 				}
 			});
 		}
@@ -154,7 +248,14 @@ namespace Law
 		void Question(Case& c, const std::string& a_guard, int a_clues)
 		{
 			const std::uint32_t id = c.id;
-			const int           bribe = (std::max)(25, c.bounty * (c.hold == kRift || c.hold == kPale ? 1 : 3));
+			const bool          sleepless = c.hold == kPale && !QuestDone("DA16");
+			const bool          cheap = c.hold == kRift || sleepless;
+			const int           bribe = (std::max)(25, c.bounty * (cheap ? 1 : 3));
+			// searched: what was taken is on you, and that's that
+			if (a_clues > 1 && Evidence(c)) {
+				MakeWanted(c, "The guard searches you and turns up what was taken.");
+				return;
+			}
 			std::string text = fmt::format("{}: \"Stop there. I have questions about the {}.\"", a_guard, Headline(c));
 			if (a_clues > 1) {
 				text += " \"You're a suspect. Turn out your pockets.\"";
@@ -162,7 +263,7 @@ namespace Law
 			g_asking = true;
 			g_askingSince = Util::Days();
 			Util::Ask(text, { "Deny it", "Blame someone else", fmt::format("Bribe ({} gold)", bribe), "Confess", "Walk away" },
-				[id, bribe, a_clues](int i) {
+				[id, bribe, a_clues, sleepless, cheap](int i) {
 					Answered();
 					auto* c = Find(id);
 					auto* player = RE::PlayerCharacter::GetSingleton();
@@ -171,13 +272,10 @@ namespace Law
 					}
 					const int speech = static_cast<int>(player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech));
 					const int roll = Util::Roll(0, 99);
-					if (i != 3 && a_clues > 1 && Stolen(c) > 0) {
-						MakeWanted(*c, "The search turns up what was taken.");
-						return;
-					}
 					switch (i) {
 					case 0:
-						if (roll < 30 + speech / 2 - (a_clues - 1) * 20) {
+						if (roll < 30 + speech / 2 - (a_clues - 1) * 20 + (c->innocent ? 25 : 0) + (sleepless ? 20 : 0) -
+										(c->hold == kReach ? 15 : 0)) {
 							Util::Notify("The guard believes you, for now.");
 							c->suspicion -= 40.0f;
 						} else {
@@ -194,7 +292,7 @@ namespace Law
 							if (player->GetGoldAmount() < bribe) {
 								Util::Notify("You don't have that much.");
 								c->suspicion += 20.0f;
-							} else if (roll < (c->hold == kHaafingar ? 30 : c->hold == kRift || c->hold == kPale ? 90 : 65)) {
+							} else if (roll < (c->hold == kHaafingar ? 30 : cheap ? 90 : 65)) {
 								player->RemoveItem(gold, bribe, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 								Util::Notify("The guard pockets the gold. This never happened.");
 								c->stage = Stage::kClosed;
@@ -219,44 +317,87 @@ namespace Law
 				});
 		}
 
+		// a guard goes to the scene and asks around
+		void Canvass(Case& c, float a_now)
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (c.stage != Stage::kReported || a_now - c.day < 0.03f || g_state.hold != c.hold) {
+				return;
+			}
+			auto* marker = c.marker ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.marker) : nullptr;
+			auto* guard = marker && NearScene(c) ? Util::NearestGuard(player, 5000.0f) : nullptr;
+			if (!guard) {
+				return;
+			}
+			c.stage = Stage::kInvestigating;
+			Util::Papyrus(guard, "PathToReference", RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(marker), 0.5f));
+			Util::Notify(c.hold == kWhiterun ? fmt::format("The guards are knocking on doors about the {}.", Headline(c)) :
+			                                   fmt::format("A guard goes to look over the scene of the {}.", Headline(c)));
+			if (!c.looks.faceHidden && !c.innocent) {
+				c.suspicion += 10.0f * Bias(c.hold);
+			}
+		}
+
 		void Investigate(float a_now)
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			for (auto& c : g_state.cases) {
-				if (c.stage == Stage::kClosed) {
+				if (c.stage == Stage::kClosed || c.stage == Stage::kCold) {
 					continue;
+				}
+				// word of anything serious reaches the other holds, soonest from Solitude
+				if (!c.spread && !c.innocent && SeverityOf(c.kind) > 0 && a_now - c.day > (c.hold == kHaafingar ? 0.5f : 2.0f)) {
+					c.spread = 1;
+					Util::Notify(fmt::format("Couriers carry word of the {} to the other holds.", Headline(c)));
 				}
 				if (c.stage == Stage::kWanted) {
 					// paid, served or pardoned
 					auto* hold = RE::TESForm::LookupByID<RE::TESFaction>(c.hold);
 					if (!hold || player->GetCrimeGoldValue(hold) == 0) {
 						c.stage = Stage::kClosed;
+						Forget(c);
 					}
 					continue;
 				}
-				if (!c.innocent && a_now - c.day > ColdDays(c)) {
-					c.stage = Stage::kClosed;
-					Util::Notify(fmt::format("The trail has gone cold: {}.", Headline(c)));
+				if (c.accused) {
+					if (a_now >= c.verdict) {
+						Verdict(c);
+					}
 					continue;
 				}
-				if (c.innocent && a_now - c.day > ColdDays(c)) {
-					c.stage = Stage::kClosed;
+				if (a_now - c.day > ColdDays(c)) {
+					Forget(c);
+					if (c.kind == Kind::kMurder && !c.innocent) {
+						c.stage = Stage::kCold;
+					} else {
+						c.stage = Stage::kClosed;
+					}
+					if (!c.innocent) {
+						Util::Notify(fmt::format("The trail has gone cold: {}.", Headline(c)));
+					}
 					continue;
 				}
+				Canvass(c, a_now);
 				// investigations take time: your name comes up by the day if your face was seen
 				if (!c.looks.faceHidden && a_now - c.day > 0.5f) {
 					if (c.suspicion >= kWanted) {
 						MakeWanted(c, "Someone put a name to your face.");
 						continue;
 					}
-					if (c.suspicion >= kWanted / 2.0f && c.stage == Stage::kReported) {
+					if (c.suspicion >= kWanted / 2.0f && c.stage != Stage::kSuspect) {
 						c.stage = Stage::kSuspect;
 						Util::Notify(fmt::format("The guards are looking for someone like you: {}.", Headline(c)));
 					}
 				}
 			}
 			// old closed cases are forgotten
-			std::erase_if(g_state.cases, [a_now](const Case& c) { return c.stage == Stage::kClosed && a_now - c.day > 1.0f; });
+			std::erase_if(g_state.cases, [a_now](Case& c) {
+				const bool gone = (c.stage == Stage::kClosed && a_now - c.day > 1.0f) || (c.stage == Stage::kCold && a_now - c.day > 90.0f);
+				if (gone) {
+					Forget(c);
+				}
+				return gone;
+			});
 		}
 
 		void Patrol(float a_now)
@@ -270,18 +411,36 @@ namespace Law
 				player->IsInCombat() || player->IsSneaking()) {
 				return;
 			}
+			auto* guard = Util::NearestGuard(player, kQuestionRange);
+			auto* faction = guard ? guard->GetCrimeFaction() : nullptr;
+			if (!faction) {
+				return;
+			}
+			const auto here = faction->GetFormID();
 			for (auto& c : g_state.cases) {
-				if ((c.stage != Stage::kReported && c.stage != Stage::kSuspect) || a_now < c.nextQuestion || a_now - c.day < 0.04f) {
+				// a murder gone cold: new evidence opens it again
+				if (c.stage == Stage::kCold && c.hold == here && a_now - c.lastLook > 1.0f) {
+					c.lastLook = a_now;
+					if (HasTaken(c) || (c.looks.body && Matches(c.looks) && Util::Roll(0, 99) < 4)) {
+						c.stage = Stage::kSuspect;
+						c.day = a_now;
+						Util::Notify(fmt::format("Something about you catches a guard's eye. The {} is open again.", Headline(c)));
+					}
 					continue;
 				}
-				auto* guard = Util::NearestGuard(player, kQuestionRange);
-				if (!guard || guard->GetCrimeFaction() == nullptr || guard->GetCrimeFaction()->GetFormID() != c.hold) {
+				if (!Open(c) || c.accused || a_now < c.nextQuestion || a_now - c.day < 0.04f) {
+					continue;
+				}
+				const bool local = c.hold == here;
+				if (!local && !c.spread) {
 					continue;
 				}
 				const bool match = Matches(c.looks);
-				const bool scene = NearScene(c);
-				const bool goods = c.owner && Stolen(&c) > 0;
-				const int  clues = (match ? 1 : 0) + (scene ? 1 : 0) + (goods ? 1 : 0) + (c.stage == Stage::kSuspect ? 1 : 0);
+				const bool scene = local && NearScene(c);
+				const bool goods = Evidence(c);
+				int        clues = (match ? 1 : 0) + (scene ? 1 : 0) + (c.stage == Stage::kSuspect ? 1 : 0);
+				// Windhelm questions Khajiit for being in town at all
+				clues += local && here == kEastmarch && Race(kKhajiit) ? 1 : 0;
 				if (clues == 0) {
 					continue;
 				}
@@ -289,8 +448,23 @@ namespace Law
 				if (clues > 1) {
 					c.stage = Stage::kSuspect;
 				}
-				Question(c, Util::NameOf(guard), clues);
+				if (goods && clues > 1) {
+					MakeWanted(c, "The guard searches you and turns up what was taken.");
+				} else {
+					Question(c, Util::NameOf(guard), clues);
+				}
 				break;
+			}
+		}
+
+		// where you are: the hold of the last guard you were near
+		void TrackHold()
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (auto* guard = Util::NearestGuard(player, 4000.0f)) {
+				if (auto* f = guard->GetCrimeFaction()) {
+					g_state.hold = f->GetFormID();
+				}
 			}
 		}
 
@@ -298,6 +472,7 @@ namespace Law
 		struct Writer
 		{
 			SKSE::SerializationInterface* i;
+			std::uint32_t                 version = kVersion;
 			template <class T>
 			void operator()(T& v) { i->WriteRecordData(v); }
 			void operator()(std::string& s)
@@ -311,6 +486,7 @@ namespace Law
 		struct Reader
 		{
 			SKSE::SerializationInterface* i;
+			std::uint32_t                 version = kVersion;
 			template <class T>
 			void operator()(T& v) { i->ReadRecordData(v); }
 			void operator()(std::string& s)
@@ -346,11 +522,35 @@ namespace Law
 				io(c.id); io.Form(c.hold); io(c.kind); io(c.stage); io(c.day); io(c.suspicion); io(c.nextQuestion); io(c.bounty);
 				io.Form(c.looks.body); io.Form(c.looks.head); io(c.looks.faceHidden); io.Form(c.owner); io(c.x); io(c.y); io(c.z);
 				io.Form(c.cell); io(c.place); io(c.innocent); io(c.clues); io.Form(c.culprit);
+				if (io.version >= 2) {
+					io.Form(c.looks.race); io(c.looks.female); io.Form(c.looks.weapon); io(c.spread); io(c.verdict); io.Form(c.accused);
+					io.Form(c.marker); io.Form(c.taken[0]); io.Form(c.taken[1]); io.Form(c.taken[2]); io(c.lastLook);
+				}
 			});
 			List(io, s.framed, [&](Framed& f) { io.Form(f.actor); io.Form(f.home); io(f.until); io(f.knows); });
 			List(io, s.contracts, [&](Contract& c) { io.Form(c.target); io.Form(c.hold); io(c.alive); io(c.reward); io(c.done); io(c.title); });
 			List(io, s.bodies, [&](Body& b) { io.Form(b.actor); io.Form(b.hold); io(b.x); io(b.y); io(b.z); io(b.found); io(b.place); });
 			io(s.nextId); io(s.nextHunter); io(s.nextAccusation); io(s.laboring);
+			if (io.version < 2) {
+				return;
+			}
+			List(io, s.posters, [&](Poster& p) { io.Form(p.ref); io.Form(p.hold); io.Form(p.cell); });
+			List(io, s.thefts, [&](Theft& t) {
+				io.Form(t.owner); io.Form(t.hold); io(t.value); io(t.due); io(t.x); io(t.y); io(t.z); io.Form(t.cell); io(t.place);
+			});
+			List(io, s.pending, [&](Pending& p) {
+				io.Form(p.hold); io(p.kind); io(p.gold); io(p.left); io.Form(p.looks.body); io.Form(p.looks.head); io(p.looks.faceHidden);
+				io.Form(p.looks.race); io(p.looks.female); io.Form(p.looks.weapon);
+				for (auto& w : p.witnesses) {
+					io.Form(w);
+				}
+				io(p.known);
+			});
+			for (auto& b : s.bodies) {
+				io.Form(b.carried[0]); io.Form(b.carried[1]); io.Form(b.carried[2]);
+			}
+			List(io, s.convictions, [&](std::pair<RE::FormID, std::uint32_t>& c) { io.Form(c.first); io(c.second); });
+			io.Form(s.hold); io.Form(s.scrap); io.Form(s.oddCell); io(s.oddDay);
 		}
 	}
 
@@ -377,7 +577,32 @@ namespace Law
 		return location && location->GetName() && *location->GetName() ? location->GetName() : "the road";
 	}
 
-	int SeverityOf(Kind a_kind) { return a_kind == Kind::kMurder ? 2 : a_kind == Kind::kAssault ? 1 : 0; }
+	int SeverityOf(Kind a_kind) { return a_kind == Kind::kMurder ? 2 : a_kind == Kind::kAssault || a_kind == Kind::kGrave ? 1 : 0; }
+
+	bool Open(const Case& c) { return c.stage == Stage::kReported || c.stage == Stage::kSuspect || c.stage == Stage::kInvestigating; }
+
+	std::uint32_t Convictions(RE::FormID a_hold)
+	{
+		for (const auto& [hold, n] : g_state.convictions) {
+			if (hold == a_hold) {
+				return n;
+			}
+		}
+		return 0;
+	}
+
+	int WarSide()
+	{
+		auto* keyword = RE::TESForm::LookupByEditorID<RE::BGSKeyword>("CWOwner");
+		for (auto* l = RE::PlayerCharacter::GetSingleton()->GetCurrentLocation(); keyword && l; l = l->parentLoc) {
+			for (const auto& data : l->keywordData) {
+				if (data.keyword == keyword) {
+					return static_cast<int>(data.data);
+				}
+			}
+		}
+		return 0;
+	}
 
 	bool Thane(RE::FormID a_hold)
 	{
@@ -423,11 +648,22 @@ namespace Law
 			bias *= magic ? 1.4f : 1.0f;
 		}
 		if (a_hold == kPale && QuestDone("DA16")) {
-			bias *= isVampire ? 1.5f : 1.0f;
+			bias *= isVampire || DarkMagic() ? 1.5f : 1.0f;
 		}
 		if (a_hold == kHjaalmarch) {
-			bias *= (QuestDone("MS14") && isVampire) ? 1.5f : 1.0f;
+			bias *= (QuestDone("MS14") && (isVampire || DarkMagic())) ? 1.5f : 1.0f;
 			bias *= player->GetLevel() < 10 ? 1.3f : 1.0f;  // a newcomer
+		}
+		// whoever won the hold in the war sets its mood (only the hold you're standing in can be asked)
+		if (a_hold == g_state.hold) {
+			const int side = WarSide();
+			if (side == 1 && a_hold != kHaafingar && Util::PlayerIn(kStormcloakSide)) {
+				bias *= 1.3f;
+			} else if (side == 2 && a_hold != kEastmarch && Util::PlayerIn(kImperialSide)) {
+				bias *= 1.3f;
+			} else if (side == 2 && (elf || r == kArgonian || r == kKhajiit)) {
+				bias *= 1.15f;
+			}
 		}
 		if (Thane(a_hold)) {
 			bias *= 0.6f;
@@ -455,6 +691,18 @@ namespace Law
 			// hoods, helmets and masks cover the hair or the head; a circlet hides nothing
 			looks.faceHidden = head->HasPartOf(Slot::kHair) || head->HasPartOf(Slot::kHead) ? 1 : 0;
 		}
+		if (auto* race = player->GetRace()) {
+			looks.race = race->GetFormID();
+		}
+		auto* base = player->GetActorBase();
+		looks.female = base && base->GetSex() == RE::SEX::kFemale ? 1 : 0;
+		if (player->AsActorState()->IsWeaponDrawn()) {
+			auto* held = player->GetEquippedObject(false);
+			looks.weapon = held ? held->GetFormID() : 0;
+		}
+		if (Disguised()) {
+			looks.faceHidden = 1;
+		}
 		return looks;
 	}
 
@@ -474,13 +722,19 @@ namespace Law
 		if (out.empty()) {
 			out = "in next to nothing";
 		}
+		if (auto weapon = name(a_looks.weapon); !weapon.empty()) {
+			out += ", holding " + weapon;
+		}
+		if (auto race = name(a_looks.race); !race.empty()) {
+			out = fmt::format("a {} {} {}", race, a_looks.female ? "woman" : "man", out);
+		}
 		return out + (a_looks.faceHidden ? ", face hidden" : ", face seen");
 	}
 
 	std::string Headline(const Case& c)
 	{
-		static const char* words[] = { "theft", "pickpocketing", "break-in", "assault", "murder" };
-		return fmt::format("{} at {}", words[(std::min)(static_cast<std::uint32_t>(c.kind), 4u)], c.place);
+		static const char* words[] = { "theft", "pickpocketing", "break-in", "assault", "murder", "grave robbing" };
+		return fmt::format("{} at {}", words[(std::min)(static_cast<std::uint32_t>(c.kind), 5u)], c.place);
 	}
 
 	bool WontTell(RE::Actor* a)
@@ -503,12 +757,20 @@ namespace Law
 		return r && r->level.underlying() <= static_cast<std::uint32_t>(RE::BGSRelationship::RELATIONSHIP_LEVEL::kFriend);
 	}
 
-	void Report(RE::TESFaction* a_hold, int a_gold, Kind a_kind, const Looks& a_looks, RE::FormID a_owner)
+	bool Knows(RE::Actor* a)
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		auto* mine = player->GetActorBase();
+		auto* theirs = a ? a->GetActorBase() : nullptr;
+		return mine && theirs && RE::BGSRelationship::GetRelationship(mine, theirs);
+	}
+
+	Case* Report(RE::FormID a_hold, int a_gold, Kind a_kind, const Looks& a_looks, RE::FormID a_owner, bool a_known)
 	{
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		Case  c;
 		c.id = g_state.nextId++;
-		c.hold = a_hold->GetFormID();
+		c.hold = a_hold;
 		c.kind = a_kind;
 		c.day = Util::Days();
 		c.bounty = a_gold;
@@ -521,9 +783,40 @@ namespace Law
 		c.cell = player->GetParentCell() ? player->GetParentCell()->GetFormID() : 0;
 		c.place = PlaceName();
 		c.suspicion = a_looks.faceHidden ? 0.0f : 25.0f * Bias(c.hold);
+		if (a_known) {
+			c.looks.faceHidden = 0;
+			c.suspicion = (std::max)(c.suspicion, 60.0f);
+		}
+		// someone saw you creeping about here earlier
+		if (c.cell == g_state.oddCell && c.day - g_state.oddDay < 1.0f) {
+			c.suspicion += 20.0f;
+		}
+		if (auto* xmarker = RE::TESForm::LookupByID<RE::TESBoundObject>(0x3B)) {
+			if (auto ref = player->PlaceObjectAtMe(xmarker, true)) {
+				c.marker = ref->GetFormID();
+			}
+		}
 		g_state.cases.push_back(c);
 		spdlog::info("Case {}: {} ({} gold held), {}", c.id, Headline(c), c.bounty, Describe(c.looks));
-		Util::Notify(fmt::format("The guards of {} are looking into a {}.", HoldName(c.hold), Headline(c)));
+		Util::Notify(a_known ? fmt::format("The witness knows you by name. The guards of {} are looking into a {}.", HoldName(c.hold), Headline(c)) :
+		                       fmt::format("The guards of {} are looking into a {}.", HoldName(c.hold), Headline(c)));
+		// in Riften the Guild can lose a file
+		if (a_hold == kRift && Util::PlayerIn(kThievesGuild) && SeverityOf(a_kind) < 2) {
+			const auto id = c.id;
+			const int  fee = (std::max)(100, a_gold * 2);
+			Util::Ask("A Guild runner: \"We can lose that file before anyone reads it.\"", { fmt::format("Pay {} gold", fee), "No" },
+				[id, fee](int i) {
+					auto* p = RE::PlayerCharacter::GetSingleton();
+					if (i == 0 && p->GetGoldAmount() >= fee) {
+						if (auto* x = Find(id)) {
+							p->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), fee, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+							x->stage = Stage::kClosed;
+							Util::Notify("The file goes missing.");
+						}
+					}
+				});
+		}
+		return &g_state.cases.back();
 	}
 
 	void MakeWanted(Case& c, const std::string& a_why)
@@ -534,7 +827,12 @@ namespace Law
 			return;
 		}
 		c.stage = Stage::kWanted;
-		int gold = c.bounty;
+		int        gold = c.bounty;
+		const auto before = Convictions(c.hold);
+		gold += gold * static_cast<int>((std::min)(before, 4u)) / 4;  // repeat offences cost more
+		if (c.kind == Kind::kAssault || c.kind == Kind::kGrave) {
+			gold += gold / 2;
+		}
 		if (Thane(c.hold) && c.kind != Kind::kMurder) {
 			gold /= 2;
 		}
@@ -544,8 +842,14 @@ namespace Law
 		if (gold > 0) {
 			player->ModCrimeGoldValue(hold, c.kind == Kind::kAssault || c.kind == Kind::kMurder, gold);
 		}
-		// let the bounty watcher take this as settled, not as a new crime
+		// let the bounty watchers take this as settled, not as a new crime
 		Justice::Settled(hold);
+		auto it = std::find_if(g_state.convictions.begin(), g_state.convictions.end(), [&](const auto& x) { return x.first == c.hold; });
+		if (it == g_state.convictions.end()) {
+			g_state.convictions.push_back({ c.hold, 1 });
+		} else {
+			++it->second;
+		}
 		Util::Notify(fmt::format("{} Wanted in {}: {} ({} gold).", a_why, HoldName(c.hold), Headline(c), gold));
 		g_state.nextHunter = (std::max)(g_state.nextHunter, Util::Days() + 1.0f);
 	}
@@ -554,29 +858,35 @@ namespace Law
 	{
 		Contracts::OnDataLoaded();
 		Justice::OnDataLoaded();
+		Posters::OnDataLoaded();
+		Watch::OnDataLoaded();
 	}
 
 	void Update(float a_delta)
 	{
+		Watch::Frame(a_delta);
 		g_tick += a_delta;
 		if (g_tick < 1.0f) {
 			return;
 		}
 		const float now = Util::Days();
+		TrackHold();
 		if (Config::Get().investigations) {
 			// suspicion is per game hour, so sleeping and waiting count
 			const float hours = g_lastDay < 0.0f ? 0.0f : std::clamp((now - g_lastDay) * 24.0f, 0.0f, 240.0f);
 			g_lastDay = now;
 			for (auto& c : g_state.cases) {
-				if ((c.stage == Stage::kReported || c.stage == Stage::kSuspect) && !c.looks.faceHidden && !c.innocent) {
+				if (Open(c) && !c.looks.faceHidden && !c.innocent) {
 					c.suspicion += hours * 0.9f * Bias(c.hold);
 				}
 			}
 			Investigate(now);
 		}
 		Patrol(now);
+		Watch::Update(g_tick, now);
 		Justice::Update(now);
 		Contracts::Update(now);
+		Posters::Update(now);
 		g_tick = 0.0f;
 	}
 
@@ -590,8 +900,8 @@ namespace Law
 
 	void Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_type, std::uint32_t a_version)
 	{
-		if (a_type == kRec && a_version == kVersion) {
-			Reader r{ a_intfc };
+		if (a_type == kRec && a_version >= 1 && a_version <= kVersion) {
+			Reader r{ a_intfc, a_version };
 			Fields(r, g_state);
 			spdlog::info("Loaded {} case(s), {} contract(s)", g_state.cases.size(), g_state.contracts.size());
 		}
@@ -603,5 +913,6 @@ namespace Law
 		g_asking = false;
 		g_tick = 0.0f;
 		g_lastDay = -1.0f;
+		Watch::Revert();
 	}
 }

@@ -15,6 +15,9 @@ namespace EspIds
 	inline constexpr RE::FormID kTurnIn = 0x806;
 	inline constexpr RE::FormID kSack = 0x807;
 	inline constexpr RE::FormID kNoHead = 0x808;
+	inline constexpr RE::FormID kScrap = 0x80C;
+	inline constexpr RE::FormID kBundle = 0x80D;
+	inline constexpr RE::FormID kPoster = 0x80E;
 	inline constexpr RE::FormID kTopicPay = 0x811;
 	inline constexpr RE::FormID kTopicBroke = 0x812;
 	inline constexpr RE::FormID kTopicRefuse = 0x813;

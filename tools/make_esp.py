@@ -40,7 +40,7 @@ GOLD_GRADIENT = "Effects\\Gradients\\GradTurnMagic.dds"   # Turn Undead's golden
 # ---- our FormIDs (stable: voice files are named after the INFO ids, so never renumber; add new ones at the end)
 IDS = {"Quest": 0x800, "Price": 0x801, "Faction": 0x802, "Glow": 0x803, "GuardBounty": 0x804,
        "Interview": 0x805, "TurnIn": 0x806, "Sack": 0x807, "NoHead": 0x808, "NoHeadAA": 0x809, "NoHeadKhajiitAA": 0x80A,
-       "NoHeadArgonianAA": 0x80B}
+       "NoHeadArgonianAA": 0x80B, "Scrap": 0x80C, "Bundle": 0x80D, "Poster": 0x80E}
 TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Broke's with the price)
     ("pay", "HM_Pay", "top", "Here's the gold. You didn't see anything."),
     ("broke", "HM_Broke", "top", "I don't have that much on me."),
@@ -220,6 +220,18 @@ def sack():   # the proof of a kill (the DLL gives it the model of a sack alread
     return record("MISC", fid(IDS["Sack"]), p)
 
 
+def clue_item(key, edid, name, value):   # things to find (the DLL gives them a model already in the game)
+    p = (sub("EDID", zstr(edid)) + sub("OBND", b"\0" * 12) + sub("FULL", zstr(name)) +
+         sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DATA", i32(value) + f32(0.1)))
+    return record("MISC", fid(IDS[key]), p)
+
+
+def poster():   # a wanted poster the DLL pins to a wall (model borrowed from a note already in the game)
+    p = (sub("EDID", zstr("HM_WantedPoster")) + sub("OBND", b"\0" * 12) + sub("FULL", zstr("Wanted Poster")) +
+         sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("PNAM", u32(0)) + sub("FNAM", u16(0)))
+    return record("ACTI", fid(IDS["Poster"]), p)
+
+
 # the neck stump left when the head goes in the sack: the game's own decapitation meshes, worn over head and hair
 HEADS = "Actors\\Character\\Character Assets\\"
 NOHEAD_SLOTS = (1 << 0) | (1 << 20)   # 30 head, 50 decapitated head
@@ -276,7 +288,9 @@ def build(life_detected):
     COUNT = 0
     armor, addons = headless()
     globs = price_global() + guard_bounty_global() + flag_global("Interview", "HM_Interview") + flag_global("TurnIn", "HM_CanTurnIn")
-    body = (group("GLOB", globs) + group("FACT", faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack()) +
+    body = (group("GLOB", globs) + group("FACT", faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack() + clue_item("Scrap", "HM_Scrap", "Torn Scrap", 0) +
+                                                                          clue_item("Bundle", "HM_Bundle", "Bundle of Stolen Goods", 75)) +
+            group("ACTI", poster()) +
             group("ARMA", addons) + group("ARMO", armor) +
             group("DIAL", dialogue()) + group("QUST", quest()) + group("DLBR", branches()))
     top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values()])
@@ -309,7 +323,7 @@ def write_ids():
         f"\tinline constexpr RE::FormID kGlow = 0x{IDS['Glow']:X};",
         f"\tinline constexpr RE::FormID kGuardBounty = 0x{IDS['GuardBounty']:X};",
     ]
-    for k in ("Interview", "TurnIn", "Sack", "NoHead"):
+    for k in ("Interview", "TurnIn", "Sack", "NoHead", "Scrap", "Bundle", "Poster"):
         lines.append(f"\tinline constexpr RE::FormID k{k} = 0x{IDS[k]:X};")
     for k, edid, *_ in TOPICS:
         lines.append(f"\tinline constexpr RE::FormID kTopic{k.capitalize()} = 0x{TOPIC_ID[k]:X};")

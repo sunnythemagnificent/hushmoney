@@ -7,15 +7,21 @@
 #include "Hush.h"
 #include "Law.h"
 #include "Util.h"
+#include "Watch.h"
 
 namespace Justice
 {
 	namespace
 	{
-		constexpr RE::FormID kRift = 0x0002816B, kEastmarch = 0x000267E3, kThievesGuild = 0x00029DA9, kXMarker = 0x3B;
+		constexpr RE::FormID kRift = 0x0002816B, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kThievesGuild = 0x00029DA9,
+							 kXMarker = 0x3B;
+		constexpr int kSkills = 18;
 
 		std::int32_t g_lastSentence = 0;
 		bool         g_stretched = false;
+		bool         g_grave = false;      // murder, or one offence too many
+		float        g_xp[kSkills] = {};   // skill progress going in
+		int          g_settle = 0;         // ticks left before the work is counted
 		RE::ActorHandle g_hunter;
 		bool            g_hunterSpoke = false;
 
@@ -25,10 +31,98 @@ namespace Justice
 			return static_cast<int>(player->GetCrimeGoldValue(a_hold));
 		}
 
+		// the Guild's price for a rescue: one more job for Delvin or Vex in the city nearest its special job
+		bool OweTheGuild()
+		{
+			auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
+			if (!policy) {
+				return false;
+			}
+			for (auto* quest : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::TESQuest>()) {
+				const auto handle = policy->GetHandleForObject(static_cast<RE::VMTypeID>(RE::TESQuest::FORMTYPE), quest);
+				RE::BSTSmartPointer<RE::BSScript::Object> script;
+				if (!vm->FindBoundObject(handle, "TGRShellScript", script) || !script) {
+					continue;
+				}
+				const char*             best = nullptr;
+				RE::BSScript::Variable* var = nullptr;
+				int                     most = -1000;
+				for (const char* city : { "Whiterun", "Windhelm", "Markarth", "Solitude" }) {
+					auto* v = script->GetProperty(fmt::format("pTGR{}Count", city).c_str());
+					if (v && v->IsInt() && v->GetSInt() < 5 && v->GetSInt() > most) {
+						most = v->GetSInt();
+						var = v;
+						best = city;
+					}
+				}
+				if (!var) {
+					return false;
+				}
+				var->SetSInt(most - 1);
+				Util::Notify(fmt::format("The Guild marks it down: one more job owed in {}.", best));
+				return true;
+			}
+			return false;
+		}
+
+		void Snapshot()
+		{
+			auto* skills = RE::PlayerCharacter::GetSingleton()->GetInfoRuntimeData().skills;
+			for (int i = 0; i < kSkills; ++i) {
+				g_xp[i] = skills && skills->data ? skills->data->skills[i].xp : 0.0f;
+			}
+		}
+
+		// reveal somewhere a cellmate talked about
+		void Contact()
+		{
+			auto*                           keyword = RE::TESForm::LookupByEditorID<RE::BGSKeyword>("LocTypeBanditCamp");
+			std::vector<RE::BGSLocation*>   camps;
+			std::vector<RE::MapMarkerData*> markers;
+			for (auto* l : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::BGSLocation>()) {
+				auto  ref = l && keyword && l->HasKeyword(keyword) ? l->worldLocMarker.get() : RE::NiPointer<RE::TESObjectREFR>();
+				auto* extra = ref ? ref->extraList.GetByType<RE::ExtraMapMarker>() : nullptr;
+				if (extra && extra->mapData && !extra->mapData->flags.all(RE::MapMarkerData::Flag::kVisible) && l->GetName() && *l->GetName()) {
+					camps.push_back(l);
+					markers.push_back(extra->mapData);
+				}
+			}
+			if (camps.empty()) {
+				return;
+			}
+			const int i = Util::Roll(0, static_cast<int>(camps.size()) - 1);
+			markers[i]->SetVisible(true);
+			const auto* tip = Util::PlayerIn(kThievesGuild) ? "a stash the Guild would want to hear about" : "a fence who asks no questions";
+			Util::Ask(fmt::format("Your cellmate leans close. \"You did your share. There's {} with the crowd at {}. I've marked it for you.\"", tip,
+						  camps[i]->GetName()),
+				{ "Remember it" }, [](int) {});
+		}
+
 		void Jail(RE::TESFaction* a_hold, bool a_removeInventory, bool a_realJail, bool a_labor)
 		{
 			Law::Get().laboring = a_labor ? 1 : 0;
 			g_stretched = false;
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			// Solitude takes more than its due
+			if (a_hold->GetFormID() == kHaafingar) {
+				const int extra = (std::min)(300, static_cast<int>(player->GetGoldAmount()) * 15 / 100);
+				if (extra > 0) {
+					player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), extra, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+					Util::Notify(fmt::format("Solitude's clerks \"hold\" {} gold of yours as well.", extra));
+				}
+			}
+			// whoever you put in here has something to say
+			for (auto& f : Law::Get().framed) {
+				auto* a = Util::ActorByID(f.actor);
+				if (a && a->GetCrimeFaction() == a_hold) {
+					Util::Ask(fmt::format("{}, through the bars: \"{}\"", Util::NameOf(a),
+								  f.knows ? "You pointed at me. I saw you do it. I won't forget this." :
+											"I'm in here for something I never did. If I find who put my name about..."),
+						{ "Say nothing" }, [](int) {});
+					break;
+				}
+			}
 			for (auto& c : Law::Get().cases) {
 				if (c.hold == a_hold->GetFormID() && c.stage == Law::Stage::kWanted) {
 					c.stage = Law::Stage::kClosed;
@@ -47,18 +141,29 @@ namespace Justice
 				return;
 			}
 			SKSE::GetTaskInterface()->AddTask([a_faction, a_removeInventory, a_realJail] {
-				std::vector<std::string> choices{ "Serve your time", "Work your sentence (smaller loss)" };
+				g_grave = Law::Convictions(a_faction->GetFormID()) >= 3;
+				for (const auto& c : Law::Get().cases) {
+					g_grave = g_grave || (c.hold == a_faction->GetFormID() && c.stage == Law::Stage::kWanted && c.kind == Law::Kind::kMurder);
+				}
+				std::vector<std::string> choices = g_grave ?
+					std::vector<std::string>{ "Serve the long sentence", "Forced labour (smaller loss)" } :
+					std::vector<std::string>{ "Serve your time", "Work your sentence (smaller loss)" };
 				const bool               guild = a_faction->GetFormID() == kRift && Util::PlayerIn(kThievesGuild);
 				const int                owed = ViolentAndNot(a_faction);
 				const int                fee = (std::max)(250, owed / 2);
 				if (guild) {
-					choices.push_back(fmt::format("Let the Guild get you out ({} gold, and they won't forget)", fee));
+					choices.push_back("Let the Guild get you out (they'll want a job for it)");
 				}
 				Util::Ask("The guard reaches for the irons.", choices, [=](int i) {
 					auto* player = RE::PlayerCharacter::GetSingleton();
 					if (i == 2 && guild) {
-						if (player->GetGoldAmount() >= fee) {
+						// a job owed; only if there's none left to add, gold
+						bool paid = OweTheGuild();
+						if (!paid && player->GetGoldAmount() >= fee) {
 							player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), fee, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+							paid = true;
+						}
+						if (paid) {
 							player->SetCrimeGoldValue(a_faction, false, 0);
 							player->SetCrimeGoldValue(a_faction, true, 0);
 							Settled(a_faction);
@@ -77,21 +182,57 @@ namespace Justice
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			auto& data = player->GetPlayerRuntimeData();
 			const std::int32_t sentence = data.currentPrisonFaction ? data.jailSentence : 0;
-			if (sentence > 0 && !g_stretched && Config::Get().holdBias && data.currentPrisonFaction->GetFormID() == kEastmarch) {
-				auto* race = player->GetRace();
-				const auto r = race ? race->GetFormID() : 0;
-				if (r == 0x13740 || r == 0x13742 || r == 0x13743 || r == 0x13749) {
-					data.jailSentence = sentence + (sentence + 1) / 2;
-					g_stretched = true;
-					Util::Notify("Windhelm gives your kind a longer sentence.");
+			if (sentence > 0 && !g_stretched) {
+				g_stretched = true;
+				Snapshot();
+				const auto hold = data.currentPrisonFaction->GetFormID();
+				float      length = static_cast<float>(sentence);
+				if (g_grave) {
+					length *= 2.0f;
+					Util::Notify("For a crime like yours, the sentence is long.");
 				}
+				if (Config::Get().holdBias && hold == kEastmarch) {
+					auto* race = player->GetRace();
+					const auto r = race ? race->GetFormID() : 0;
+					if (r == 0x13740 || r == 0x13742 || r == 0x13743 || r == 0x13749) {
+						length *= 1.5f;
+						Util::Notify("Windhelm gives your kind a longer sentence.");
+					}
+				}
+				if (!g_grave && Law::Thane(hold)) {
+					length *= 0.5f;
+					Util::Notify("A Thane's sentence is a short one.");
+				}
+				data.jailSentence = (std::max)(1, static_cast<int>(std::ceil(length)));
 			}
-			if (g_lastSentence > 0 && sentence == 0 && Law::Get().laboring) {
-				player->AddSkillExperience(RE::ActorValue::kSmithing, 150.0f * static_cast<float>((std::min)(g_lastSentence, 14)));
-				Util::Notify("The work left you with something: you know metal a little better.");
+			if (g_lastSentence > 0 && sentence == 0) {
+				g_settle = 3;  // let the game take its toll first
+			}
+			if (g_settle > 0 && --g_settle == 0 && Law::Get().laboring) {
+				auto* skills = player->GetInfoRuntimeData().skills;
+				bool  served = false;
+				for (int i = 0; skills && skills->data && i < kSkills; ++i) {
+					auto& xp = skills->data->skills[i].xp;
+					if (xp < g_xp[i]) {
+						xp += (g_xp[i] - xp) / 2.0f;  // the work kept your hand in: half of what was lost stays
+						served = true;
+					}
+				}
+				if (served) {
+					player->AddSkillExperience(RE::ActorValue::kSmithing, 150.0f * static_cast<float>((std::min)(g_lastSentence, 14)));
+					Util::Notify("The work left you with something: you've lost less, and know metal a little better.");
+					Contact();
+				}
 				Law::Get().laboring = 0;
 			}
-			g_lastSentence = sentence;
+			if (sentence == 0 && g_settle == 0) {
+				g_stretched = false;
+			}
+			if (sentence > 0) {
+				g_lastSentence = sentence;
+			} else if (g_settle == 0) {
+				g_lastSentence = 0;
+			}
 		}
 
 		void Release(float a_now)
@@ -106,8 +247,20 @@ namespace Justice
 				if (a && home && !a->IsDead()) {
 					a->MoveTo(home);
 					a->EvaluatePackage(false, false);
-					// they find out if they saw you point, or if a guard lets it slip
-					if (f.knows || Util::Roll(0, 99) < 30) {
+					// they find out if they saw you point, or if a guard lets your name slip
+					int slip = 25;
+					auto* faction = a->GetCrimeFaction();
+					const auto hold = faction ? faction->GetFormID() : 0;
+					auto* race = RE::PlayerCharacter::GetSingleton()->GetRace();
+					const auto r = race ? race->GetFormID() : 0;
+					if (hold == kEastmarch) {
+						slip = (r == 0x13742 || r == 0x13749) ? 60 : r == 0x13746 ? 10 : 30;  // Dunmer and Bosmer; Nords
+					} else if (hold == kHaafingar) {
+						slip = 10;
+					} else if (hold == kRift) {
+						slip = 40;
+					}
+					if (f.knows || Util::Roll(0, 99) < slip) {
 						Util::Papyrus(a, "SetRelationshipRank",
 							RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton()), std::int32_t{ -1 }));
 						Util::Notify(fmt::format("{} is out of jail, and knows who put them there.", Util::NameOf(a)));
@@ -225,7 +378,11 @@ namespace Justice
 		}
 	}
 
-	void Settled(RE::TESFaction* a_hold) { Hush::Settled(a_hold); }
+	void Settled(RE::TESFaction* a_hold)
+	{
+		Hush::Settled(a_hold);
+		Watch::Settled(a_hold);
+	}
 
 	bool Register(RE::BSScript::IVirtualMachine* a_vm)
 	{
@@ -242,6 +399,8 @@ namespace Justice
 	{
 		g_lastSentence = 0;
 		g_stretched = false;
+		g_grave = false;
+		g_settle = 0;
 		g_hunter = {};
 		g_hunterSpoke = false;
 	}

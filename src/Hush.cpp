@@ -30,6 +30,7 @@
 #include "Justice.h"
 #include "Law.h"
 #include "Util.h"
+#include "Watch.h"
 
 namespace Hush
 {
@@ -39,7 +40,7 @@ namespace Hush
 
 		constexpr std::uint32_t kCosaveId = 'HUSH';
 		constexpr std::uint32_t kRecReports = 'REPT';
-		constexpr std::uint32_t kCosaveVersion = 2;
+		constexpr std::uint32_t kCosaveVersion = 3;
 
 		constexpr float kMatchSeconds = 0.5f;       // how long a bounty rise waits for its crime to turn up
 		constexpr float kCrimeSeconds = 1.0f;       // how long a new crime waits for its bounty rise
@@ -60,6 +61,7 @@ namespace Hush
 			bool            warned = false;
 			bool            walking = false;  // on the way to a guard
 			float           travelled = 0.0f;
+			bool            fled = false;  // the timid ones run
 		};
 
 		// the game's reaction to the crime, taken off an actor while it's hushed
@@ -300,6 +302,15 @@ namespace Hush
 			if (guard->GetPosition().GetDistance(a->GetPosition()) < 220.0f) {
 				return true;
 			}
+			// the cowardly flee to the guards at a run
+			if (a->AsActorValueOwner()->GetActorValue(RE::ActorValue::kConfidence) <= 1.0f) {
+				if (!w.fled) {
+					w.fled = true;
+					Notify(fmt::format("{} flees for the guards.", w.name));
+				}
+				Util::Papyrus(a, "PathToReference", RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(guard), 1.0f));
+				return false;
+			}
 			if (!w.walking) {
 				w.walking = true;
 				Util::Papyrus(a, "KeepOffsetFromActor",
@@ -339,7 +350,8 @@ namespace Hush
 				const auto kind = r.type == CrimeType::kPickpocket ? Law::Kind::kPickpocket :
 				                  r.type == CrimeType::kTrespass   ? Law::Kind::kTrespass :
 				                                                     Law::Kind::kSteal;
-				Law::Report(r.faction, r.bounty, kind, r.looks, r.owner);
+				auto teller = a_who.handle.get();
+				Law::Report(r.faction->GetFormID(), r.bounty, kind, r.looks, r.owner, teller && Law::Knows(teller.get()));
 				g_quiet.push_back({ r.faction, r.crimes, r.violent, kQuietSeconds });
 			} else {
 				PutBack(a_player, r.faction, r.bounty);
@@ -494,6 +506,7 @@ namespace Hush
 					g_lastBounty[f] = now;
 				} else if (now > before) {
 					spdlog::info("Bounty with {:08X} rose by {} (to {})", f->GetFormID(), now - before, now);
+					Watch::Noticed();
 					// held back until we know who saw it
 					g_withheld.push_back({ f, now - before, 0.0f });
 					SetBounty(a_player, f, before);

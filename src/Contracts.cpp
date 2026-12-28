@@ -12,6 +12,8 @@ namespace Contracts
 	{
 		RE::TESBoundObject* g_sack = nullptr;
 		RE::TESObjectARMO*  g_noHead = nullptr;
+		RE::TESBoundObject* g_scrap = nullptr;
+		RE::TESBoundObject* g_bundle = nullptr;
 		float               g_health = 0.0f;
 		std::unordered_set<RE::FormID> g_asked;  // yield offered, or witness already questioned
 
@@ -99,7 +101,9 @@ namespace Contracts
 			s.nextAccusation = a_now + 3.0f;
 			// rare, and likelier where the guards are biased or careless
 			const auto id = hold->GetFormID();
-			const int  chance = (id == 0x267E3 || id == 0x29DB0 || id == 0x2816C || id == 0x2816E) ? 12 : 5;
+			// careless or biased holds; a sleepless Dawnstar worst of all until the nightmares stop
+			auto*     dawn = RE::TESForm::LookupByEditorID<RE::TESQuest>("DA16");
+			const int chance = id == 0x2816E ? (dawn && dawn->IsCompleted() ? 5 : 15) : (id == 0x267E3 || id == 0x2816C) ? 12 : 4;
 			if (first || Util::Roll(0, 99) >= static_cast<int>(chance * Law::Bias(id))) {
 				return;
 			}
@@ -127,6 +131,15 @@ namespace Contracts
 			c.place = Law::PlaceName();
 			s.cases.push_back(c);
 			g_asked.clear();
+			// the culprit holds the goods, and something of theirs lies where it happened
+			if (g_bundle) {
+				culprit->AddObjectToContainer(g_bundle, nullptr, 1, nullptr);
+			}
+			if (g_scrap) {
+				if (auto ref = guard->PlaceObjectAtMe(g_scrap, true)) {
+					s.scrap = ref->GetFormID();
+				}
+			}
 			Util::Notify(fmt::format("Word is going round: {}. The description sounds a lot like you.", Law::Headline(c)));
 		}
 
@@ -137,14 +150,42 @@ namespace Contracts
 					continue;
 				}
 				auto* a = Util::ActorByID(c.culprit);
-				if (a && a->IsDead()) {
+				auto* player = RE::PlayerCharacter::GetSingleton();
+				// the goods taken off them clear you just as well
+				const bool goods = g_bundle && player->GetInventoryCounts()[g_bundle] > 0;
+				if (a && (a->IsDead() || a->IsDisabled() || goods)) {
 					// only this case's share of the bounty comes off
 					if (auto* hold = RE::TESForm::LookupByID<RE::TESFaction>(c.hold); hold && c.stage == Law::Stage::kWanted) {
 						RE::PlayerCharacter::GetSingleton()->ModCrimeGoldValue(hold, false, -c.bounty);
 						Justice::Settled(hold);
 					}
 					c.stage = Law::Stage::kClosed;
-					Util::Notify("You found the real culprit, with the stolen goods still on them. Your name is clear.");
+					if (goods) {
+						player->RemoveItem(g_bundle, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+					}
+					Util::Notify("You found the real culprit and the stolen goods. Your name is clear.");
+				}
+			}
+		}
+
+		// the scrap the culprit dropped
+		void Scrap()
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (!g_scrap || player->GetInventoryCounts()[g_scrap] <= 0) {
+				return;
+			}
+			player->RemoveItem(g_scrap, 99, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+			Law::Get().scrap = 0;
+			for (auto& c : Law::Get().cases) {
+				auto* culprit = c.innocent && c.stage != Law::Stage::kClosed ? Util::ActorByID(c.culprit) : nullptr;
+				if (culprit) {
+					c.clues = (std::max)(c.clues, 2u);
+					auto* location = culprit->GetCurrentLocation();
+					Util::Ask(fmt::format("A torn scrap, dropped in a hurry. A scrawl reads: \"...{}... lie low at {}...\"", Util::NameOf(culprit),
+								  location && location->GetName() && *location->GetName() ? location->GetName() : "the camp"),
+						{ "Keep that in mind" }, [](int) {});
+					return;
 				}
 			}
 		}
@@ -160,11 +201,27 @@ namespace Contracts
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			for (auto& c : Law::Get().contracts) {
-				if (!Open(c)) {
-					continue;
-				}
 				auto* a = Util::ActorByID(c.target);
 				if (!a) {
+					continue;
+				}
+				if (c.done == 1 && !a->IsDisabled()) {
+					if (a->IsDead()) {
+						c.done = 0;  // died on the way: bring proof instead
+						continue;
+					}
+					// bound and walking: they stay with you, however you travel
+					if (a->GetPosition().GetDistance(player->GetPosition()) > 3000.0f) {
+						a->MoveTo(player);
+					}
+					if (a->IsInCombat()) {
+						a->StopCombat();
+					}
+					Util::Papyrus(a, "KeepOffsetFromActor",
+						RE::MakeFunctionArguments(static_cast<RE::Actor*>(player), 0.0f, -120.0f, 0.0f, 0.0f, 0.0f, 0.0f, 300.0f, 100.0f));
+					continue;
+				}
+				if (!Open(c)) {
 					continue;
 				}
 				if (a->IsDead()) {
@@ -197,13 +254,35 @@ namespace Contracts
 							if (x.target == id && Open(x)) {
 								x.done = 1;
 								if (auto* t = Util::ActorByID(id)) {
+									Util::Papyrus(t, "RemoveFromAllFactions", RE::MakeFunctionArguments());
 									t->StopCombat();
-									t->Disable();  // marched off to the cells
 								}
-								Util::Notify(fmt::format("{} is taken. A guard will pay you.", x.title));
+								Util::Notify(fmt::format("{} is bound. Walk them to a guard to be paid.", x.title));
 							}
 						}
 					});
+				}
+			}
+		}
+
+		void Yield()  // a beaten culprit gives up and is marched off
+		{
+			for (const auto& c : Law::Get().cases) {
+				auto* a = c.innocent && c.stage != Law::Stage::kClosed ? Util::ActorByID(c.culprit) : nullptr;
+				if (!a || a->IsDead() || a->IsDisabled() || !a->Is3DLoaded() || !a->IsInCombat() || g_asked.contains(c.culprit)) {
+					continue;
+				}
+				const float max = a->GetActorValueMax(RE::ActorValue::kHealth);
+				if (max > 0.0f && a->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth) / max < 0.3f) {
+					g_asked.insert(c.culprit);
+					const auto id = c.culprit;
+					Util::Ask(fmt::format("{} yields. \"All right! It was me.\"", Util::NameOf(a)), { "March them to the guards", "Finish it" },
+						[id](int i) {
+							if (auto* t = Util::ActorByID(id); i == 0 && t) {
+								t->StopCombat();
+								t->Disable();
+							}
+						});
 				}
 			}
 		}
@@ -231,6 +310,12 @@ namespace Contracts
 				c.y = b.y;
 				c.z = b.z;
 				c.place = b.place;
+				for (int i = 0; i < 3; ++i) {
+					c.taken[i] = b.carried[i];
+				}
+				if (b.hold == 0x28170) {
+					c.bounty = 1500;  // Falkreath digs deep into any unexplained death
+				}
 				Law::Get().cases.push_back(c);
 				Util::Notify(fmt::format("A body has been found: {}.", Law::Headline(c)));
 				return true;
@@ -261,13 +346,76 @@ namespace Contracts
 						}
 					}
 					const auto p = a->GetPosition();
-					Law::Get().bodies.push_back({ id, hold->GetFormID(), p.x, p.y, p.z, Util::Days() + 0.5f, Law::PlaceName() });
+					Law::Body body{ id, hold->GetFormID(), p.x, p.y, p.z, Util::Days() + 0.5f, Law::PlaceName() };
+					// their better things: found on you later, they tell a story
+					int n = 0;
+					for (auto& [object, data] : a->GetInventory()) {
+						if (n < 3 && data.first > 0 && object->GetFormID() != 0xF && object->GetGoldValue() >= 50 && data.second &&
+							!data.second->IsWorn()) {
+							body.carried[n++] = object->GetFormID();
+						}
+					}
+					Law::Get().bodies.push_back(body);
 				});
 				return RE::BSEventNotifyControl::kContinue;
 			}
 		};
 
 		// the Missives board, when the mod is there: reading it shows the crime notices too
+		void Offer(RE::FormID a_hold)
+		{
+			const auto open = std::count_if(Law::Get().contracts.begin(), Law::Get().contracts.end(), Open);
+			if (open >= 3) {
+				Util::Notify("\"Finish the ones you have first.\"");
+				return;
+			}
+			Util::Ask("Bounties:", { "A thief, wanted alive (500 gold, half if dead)", "A murderer, dead or alive (800 gold)", "Not today" },
+				[a_hold](int i) {
+					if (i == 0 || i == 1) {
+						Take(a_hold, i == 0);
+					}
+				});
+		}
+
+		std::string Notices()
+		{
+			auto*       player = RE::PlayerCharacter::GetSingleton();
+			std::string text;
+			int         shown = 0;
+			for (auto it = Law::Get().cases.rbegin(); it != Law::Get().cases.rend() && shown < 4; ++it) {
+				const auto& c = *it;
+				if (c.stage == Law::Stage::kClosed || c.stage == Law::Stage::kCold) {
+					continue;
+				}
+				// three levels: reported, the suspect described, wanted by name
+				if (c.stage == Law::Stage::kWanted) {
+					text += fmt::format("WANTED in {}: {}, for {}. Last seen {}.\n\n", Law::HoldName(c.hold), Util::NameOf(player),
+						Law::Headline(c), Law::Describe(c.looks));
+				} else if (c.stage == Law::Stage::kSuspect) {
+					text += fmt::format("{}: description of a suspect in the {}. Guards want to question someone {}.\n\n", Law::HoldName(c.hold),
+						Law::Headline(c), Law::Describe(c.looks));
+				} else {
+					text += fmt::format("{}: {}. A witness has gone to the guards, who are investigating.\n\n", Law::HoldName(c.hold),
+						Law::Headline(c));
+				}
+				++shown;
+			}
+			return text.empty() ? "No crimes worth a notice." : text;
+		}
+
+		void Board()  // notices, and the bounties pinned beside them
+		{
+			const auto hold = Law::Get().hold;
+			const bool bounties = hold && Config::Get().bounties;
+			const auto text = Config::Get().announcements ? Notices() : std::string("Bounties posted here.");
+			Util::Ask(text, bounties ? std::vector<std::string>{ "Close", "See the bounties" } : std::vector<std::string>{ "Close" },
+				[hold](int i) {
+					if (i == 1) {
+						Offer(hold);
+					}
+				});
+		}
+
 		class BoardSink : public RE::BSTEventSink<RE::TESActivateEvent>
 		{
 		public:
@@ -281,7 +429,7 @@ namespace Contracts
 				const char* name = base ? base->GetName() : nullptr;
 				if (file && name && std::string_view(file->GetFilename()).starts_with("Missives") &&
 					std::string_view(name).find("Board") != std::string_view::npos) {
-					SKSE::GetTaskInterface()->AddTask([] { News(nullptr); });
+					SKSE::GetTaskInterface()->AddTask([] { Board(); });
 				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
@@ -293,6 +441,8 @@ namespace Contracts
 		auto* dh = RE::TESDataHandler::GetSingleton();
 		g_sack = dh->LookupForm<RE::TESObjectMISC>(EspIds::kSack, EspIds::kPlugin);
 		g_noHead = dh->LookupForm<RE::TESObjectARMO>(EspIds::kNoHead, EspIds::kPlugin);
+		g_scrap = dh->LookupForm<RE::TESObjectMISC>(EspIds::kScrap, EspIds::kPlugin);
+		g_bundle = dh->LookupForm<RE::TESObjectMISC>(EspIds::kBundle, EspIds::kPlugin);
 		// the sack borrows the model of a sack already in the game
 		if (auto* misc = g_sack ? g_sack->As<RE::TESObjectMISC>() : nullptr) {
 			for (auto* c : dh->GetFormArray<RE::TESObjectCONT>()) {
@@ -301,6 +451,9 @@ namespace Contracts
 				std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
 				if (lower.find("sack") != std::string::npos) {
 					misc->SetModel(model);
+					if (auto* bundle = g_bundle ? g_bundle->As<RE::TESObjectMISC>() : nullptr) {
+						bundle->SetModel(model);
+					}
 					spdlog::info("Proof sack uses {}", model);
 					break;
 				}
@@ -318,6 +471,8 @@ namespace Contracts
 		if (Config::Get().bounties) {
 			Targets();
 		}
+		Scrap();
+		Yield();
 		Culprits();
 		Wrongful(a_now);
 		Bodies(a_now);
@@ -325,52 +480,18 @@ namespace Contracts
 
 	void News(RE::Actor*)
 	{
-		if (!Config::Get().announcements) {
-			return;
+		if (Config::Get().announcements) {
+			Util::Ask(Notices(), { "Close" }, [](int) {});
 		}
-		auto*       player = RE::PlayerCharacter::GetSingleton();
-		std::string text;
-		int         shown = 0;
-		for (auto it = Law::Get().cases.rbegin(); it != Law::Get().cases.rend() && shown < 4; ++it) {
-			const auto& c = *it;
-			if (c.stage == Law::Stage::kClosed) {
-				continue;
-			}
-			// three levels: reported, the suspect described, wanted by name
-			if (c.stage == Law::Stage::kReported) {
-				text += fmt::format("{}: {}. A witness has gone to the guards, who are investigating.\n\n", Law::HoldName(c.hold), Law::Headline(c));
-			} else if (c.stage == Law::Stage::kSuspect) {
-				text += fmt::format("{}: description of a suspect in the {}. Guards want to question someone {}.\n\n", Law::HoldName(c.hold),
-					Law::Headline(c), Law::Describe(c.looks));
-			} else {
-				text += fmt::format("WANTED in {}: {}, for {}. Last seen {}.\n\n", Law::HoldName(c.hold), Util::NameOf(player), Law::Headline(c),
-					Law::Describe(c.looks));
-			}
-			++shown;
-		}
-		if (text.empty()) {
-			text = "No crimes worth a notice.";
-		}
-		Util::Ask(text, { "Close" }, [](int) {});
 	}
 
 	void Bounties(RE::Actor* a_guard)
 	{
 		auto* hold = a_guard ? a_guard->GetCrimeFaction() : nullptr;
-		if (!hold || !Config::Get().bounties) {
-			return;
+		const auto id = hold ? hold->GetFormID() : Law::Get().hold;
+		if (id && Config::Get().bounties) {
+			Offer(id);
 		}
-		const auto open = std::count_if(Law::Get().contracts.begin(), Law::Get().contracts.end(), Open);
-		if (open >= 3) {
-			Util::Notify("\"Finish the ones you have first.\"");
-			return;
-		}
-		const auto id = hold->GetFormID();
-		Util::Ask("Notices:", { "A thief, wanted alive (500 gold, half if dead)", "A murderer, dead or alive (800 gold)", "Not today" }, [id](int i) {
-			if (i == 0 || i == 1) {
-				Take(id, i == 0);
-			}
-		});
 	}
 
 	void AskedForWork(RE::FormID a_speaker)
@@ -416,6 +537,16 @@ namespace Contracts
 		std::erase_if(Law::Get().contracts, [&](const Law::Contract& c) {
 			if (Open(c)) {
 				return false;
+			}
+			if (c.done == 1) {  // the captive has to be here
+				auto* t = Util::ActorByID(c.target);
+				if (t && !t->IsDisabled()) {
+					if (t->GetPosition().GetDistance(player->GetPosition()) > 1500.0f) {
+						Util::Notify(fmt::format("\"Where's {}? Bring them here.\"", c.title));
+						return false;
+					}
+					t->Disable();
+				}
 			}
 			int pay = c.reward;
 			if (c.done == 2) {
