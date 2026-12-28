@@ -26,21 +26,21 @@ Works with SE 1.5.97, AE 1.6.x and 1.7.x (Steam and GOG) from one DLL. Changes n
   - **Witnesses**: everyone waiting to be paid right now, what they saw, their price, the bounty they'd report and their seconds left.
   - **Settings**: the seconds to pay, the price (% of the bounty and a minimum), which crimes can be hushed (stealing, pickpocketing, trespassing), the gold glow, and each message.
 
-## Crime and law layer (first version, untested in game)
+## Crime and law layer (untested in game)
 
 Built on top of Hush Money; each part can be switched off under `[Law]` in `HushMoney.ini` or the menu.
 
-- Witnesses walk to a guard instead of counting down. Pay, persuade, intimidate or kill them first. Friends, beggars and fellow Guild members stay quiet.
-- A report opens a **case**: no bounty until your description, the scene, the stolen goods or time pin it on you. Guards question you (deny, blame someone, bribe, confess, walk away).
-- Holds differ by race, civil war side, College and Thane status. Unsolved cases go cold.
-- Sentences: serve, work (smithing XP), or in Riften pay the Guild. Longer for elves and Argonians in Windhelm.
-- A killing nobody saw is investigated if the body is found where it fell.
-- Rare wrongful accusations: ask around, then kill the real culprit.
-- Guards give crime news and bounties (alive, or a head in a sack). Asking an innkeeper about work or rumours offers them too. A Missives board also shows the news.
-- Bounty hunters come after you for serious crimes.
+- **Witnesses** walk (the timid run) to a guard. Pay, persuade, intimidate or kill them first. Friends, beggars and fellow Guild members stay quiet; people who know you name you.
+- **Cases**: no bounty until your description, the scene, the stolen goods or time pin it on you. A guard looks over the scene. Guards question you (deny, blame someone, bribe, confess, walk away); someone you blame is looked into for a couple of hours.
+- **Also noticed**: attacks and killings no guard saw, valuables taken unseen, creeping about indoors, opening graves in Falkreath.
+- **Descriptions** cover clothes, face, race, sex and drawn weapon; an illusion effect hides your face.
+- **Holds** differ by race, war side, who holds the hold, College, vampirism and summoning, and Thane status. Word of serious crimes reaches other holds. Cold murders can reopen. In Riften the Guild can lose a file.
+- **Sentences**: serve or work (smaller skill loss, a cellmate's tip), longer for murder, repeat offences and for elves and Argonians in Windhelm, shorter for a Thane. The Guild's rescue costs a Delvin or Vex job. Solitude takes extra gold.
+- **Wrongful accusations**: a dropped scrap, witnesses, and a culprit carrying the goods.
+- **Notices**: guards, wanted posters near guards and innkeepers, and a Missives board (which also offers bounties).
+- **Bounties**: alive (walk them in) or a head in a sack. **Hunters** come after you for serious crimes.
 
-Not built yet: physical posters, bounties as Missives notices, clue objects, illusion disguises, war results changing a hold's law,
-the Guild's extra job as the rescue price, cases for witnessed assault or murder (the game handles those).
+Not built: bounties as real Missives notices, The Courier, new voiced lines.
 
 ## How it works
 

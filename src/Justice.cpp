@@ -16,9 +16,10 @@ namespace Justice
 		constexpr RE::FormID kRift = 0x0002816B, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kThievesGuild = 0x00029DA9,
 							 kXMarker = 0x3B;
 		constexpr int kSkills = 18;
+		constexpr std::uint32_t kLabor = 1, kLengthSet = 2;  // bits of State::laboring (saved)
 
 		std::int32_t g_lastSentence = 0;
-		bool         g_stretched = false;
+		bool         g_stretched = false;  // skill progress has been noted for this sentence
 		bool         g_grave = false;      // murder, or one offence too many
 		float        g_xp[kSkills] = {};   // skill progress going in
 		int          g_settle = 0;         // ticks left before the work is counted
@@ -101,7 +102,7 @@ namespace Justice
 
 		void Jail(RE::TESFaction* a_hold, bool a_removeInventory, bool a_realJail, bool a_labor)
 		{
-			Law::Get().laboring = a_labor ? 1 : 0;
+			Law::Get().laboring = a_labor ? kLabor : 0;
 			g_stretched = false;
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			// Solitude takes more than its due
@@ -185,6 +186,10 @@ namespace Justice
 			if (sentence > 0 && !g_stretched) {
 				g_stretched = true;
 				Snapshot();
+			}
+			// once per sentence, even across a save made in the cell
+			if (sentence > 0 && !(Law::Get().laboring & kLengthSet)) {
+				Law::Get().laboring |= kLengthSet;
 				const auto hold = data.currentPrisonFaction->GetFormID();
 				float      length = static_cast<float>(sentence);
 				if (g_grave) {
@@ -208,10 +213,11 @@ namespace Justice
 			if (g_lastSentence > 0 && sentence == 0) {
 				g_settle = 3;  // let the game take its toll first
 			}
-			if (g_settle > 0 && --g_settle == 0 && Law::Get().laboring) {
+			if (g_settle > 0 && --g_settle == 0) {
+				const bool worked = Law::Get().laboring & kLabor;
 				auto* skills = player->GetInfoRuntimeData().skills;
 				bool  served = false;
-				for (int i = 0; skills && skills->data && i < kSkills; ++i) {
+				for (int i = 0; worked && skills && skills->data && i < kSkills; ++i) {
 					auto& xp = skills->data->skills[i].xp;
 					if (xp < g_xp[i]) {
 						xp += (g_xp[i] - xp) / 2.0f;  // the work kept your hand in: half of what was lost stays
