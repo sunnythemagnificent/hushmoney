@@ -26,6 +26,22 @@ Works with SE 1.5.97, AE 1.6.x and 1.7.x (Steam and GOG) from one DLL. Changes n
   - **Witnesses**: everyone waiting to be paid right now, what they saw, their price, the bounty they'd report and their seconds left.
   - **Settings**: the seconds to pay, the price (% of the bounty and a minimum), which crimes can be hushed (stealing, pickpocketing, trespassing), the gold glow, and each message.
 
+## Crime and law layer (first version, untested in game)
+
+Built on top of Hush Money; each part can be switched off under `[Law]` in `HushMoney.ini` or the menu.
+
+- Witnesses walk to a guard instead of counting down. Pay, persuade, intimidate or kill them first. Friends, beggars and fellow Guild members stay quiet.
+- A report opens a **case**: no bounty until your description, the scene, the stolen goods or time pin it on you. Guards question you (deny, blame someone, bribe, confess, walk away).
+- Holds differ by race, civil war side, College and Thane status. Unsolved cases go cold.
+- Sentences: serve, work (smithing XP), or in Riften pay the Guild. Longer for elves and Argonians in Windhelm.
+- A killing nobody saw is investigated if the body is found where it fell.
+- Rare wrongful accusations: ask around, then kill the real culprit.
+- Guards give crime news and bounties (alive, or a head in a sack). A Missives board also shows the news.
+- Bounty hunters come after you for serious crimes.
+
+Not built yet: physical posters, bounties as Missives notices, clue objects, illusion disguises, war results changing a hold's law,
+the Guild's extra job as the rescue price, cases for witnessed assault or murder (the game handles those).
+
 ## How it works
 
 The game files each crime with the people who know of it. Hush Money watches your bounty with every hold: when it rises, it takes the rise straight back off and looks up the new crime's witnesses. If no guard saw it, the witnesses wait in a hidden faction that unlocks their dialogue, with the gold glow (the game's Detect Life shader in Turn Undead's gold). Pay them and the bounty never goes on; otherwise it goes back on in full when they report. A bounty rise with no witnessed crime behind it (a quest's, say) is put back within half a second.

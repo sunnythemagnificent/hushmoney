@@ -17,7 +17,7 @@ namespace Contracts
 
 		const char* kNames[] = { "Tyrus", "Brenna", "Hakon", "Mirela", "Skarn", "Dro'vash", "Ulfa", "Caius", "Ysra", "Gorm" };
 
-		bool Open(const Law::Contract& c) { return c.done == 0; }
+		bool Open(const Law::Contract& c) { return c.done == 0 || c.done == 3; }  // 3: the sack is on the body
 
 		// somewhere for a criminal to hide: a bandit camp
 		RE::BGSLocation* Hideout()
@@ -172,13 +172,14 @@ namespace Contracts
 						continue;
 					}
 					// the head goes in a sack on the body; taking it is the proof
-					if (player->GetInventoryCounts()[g_sack] > 0) {
+					if (c.done == 0) {
+						a->AddObjectToContainer(g_sack, nullptr, 1, nullptr);
+						c.done = 3;
+						Util::Notify(fmt::format("{} is dead. Take the sack from the body as proof.", c.title));
+					} else if (a->GetInventoryCounts()[g_sack] == 0 && player->GetInventoryCounts()[g_sack] > 0) {
 						c.done = 2;
 						TakeHead(a);
 						Util::Notify(fmt::format("Proof in hand. Take it to a guard to collect for {}.", c.title));
-					} else if (!a->GetInventoryCounts()[g_sack]) {
-						a->AddObjectToContainer(g_sack, nullptr, 1, nullptr);
-						Util::Notify(fmt::format("{} is dead. Take the sack from the body as proof.", c.title));
 					}
 					continue;
 				}

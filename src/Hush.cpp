@@ -310,6 +310,7 @@ namespace Hush
 
 		void Release(Witness& w)
 		{
+			w.walking = true;  // (a save may have restored the walk without the flag: clear it whatever)
 			StopWalking(w);
 			w.done = true;
 			w.talking = false;
