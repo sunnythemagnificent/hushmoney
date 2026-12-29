@@ -5,6 +5,8 @@
 //   one clue: a guard questions you.  two: you're a suspect and they search you.  matching goods: wanted.
 // Suspicion also builds by the day when your face was seen. A case nobody can pin on you goes cold.
 #include "Law.h"
+
+#include "Courier.h"
 #include "Config.h"
 #include "Contracts.h"
 #include "Justice.h"
@@ -18,7 +20,7 @@ namespace Law
 	namespace
 	{
 		constexpr std::uint32_t kRec = 'LAWS';
-		constexpr std::uint32_t kVersion = 4;
+		constexpr std::uint32_t kVersion = 5;
 
 		// crime factions
 		constexpr RE::FormID kWhiterun = 0x000267EA, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kRift = 0x0002816B,
@@ -157,6 +159,29 @@ namespace Law
 			return (a_seen.body && a_seen.body == now.body) || (a_seen.head && a_seen.head == now.head);
 		}
 
+		// what a witness described, carried in your pack: two pieces, or one that's rare or enchanted
+		bool CarriesDescribed(const Looks& a_seen)
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (a_seen.race && a_seen.race != LooksNow().race) {
+				return false;
+			}
+			const auto counts = player->GetInventoryCounts();
+			int        pieces = 0;
+			bool       rare = false;
+			for (const auto id : { a_seen.body, a_seen.head, a_seen.weapon }) {
+				auto* item = id ? RE::TESForm::LookupByID<RE::TESBoundObject>(id) : nullptr;
+				const auto have = item ? counts.find(item) : counts.end();
+				if (have == counts.end() || have->second <= 0) {
+					continue;
+				}
+				++pieces;
+				auto* magic = item->As<RE::TESEnchantableForm>();
+				rare = rare || (magic && magic->formEnchanting) || item->GetGoldValue() >= 500;
+			}
+			return rare || pieces >= 2;
+		}
+
 		bool NearScene(const Case& c)
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
@@ -181,6 +206,7 @@ namespace Law
 
 		void Forget(Case& c)  // the marker at the scene
 		{
+			Courier::Drop(c);
 			auto* ref = c.marker ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.marker) : nullptr;
 			if (ref) {
 				ref->Disable();
@@ -200,7 +226,8 @@ namespace Law
 				return;
 			}
 			const float speech = RE::PlayerCharacter::GetSingleton()->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech);
-			if (Util::Roll(0, 99) < 25 + static_cast<int>(speech / 2.0f)) {
+			const int  chance = 25 + static_cast<int>(speech / 2.0f);
+			if (Util::Roll(0, 99) < (c.kind == Kind::kMurder ? chance / 4 : chance)) {
 				const bool watching = target->GetPosition().GetDistance(RE::PlayerCharacter::GetSingleton()->GetPosition()) < 600.0f;
 				Justice::Frame(target, c.hold, watching);
 				Util::Notify(fmt::format("The guards take {} away for the {}.", Util::NameOf(target), Headline(c)));
@@ -248,25 +275,28 @@ namespace Law
 			}, "Questioning");
 		}
 
-		void Question(Case& c, const std::string& a_guard, int a_clues)
+		void Question(Case& c, const std::string& a_guard, int a_clues, bool a_packed)
 		{
 			const std::uint32_t id = c.id;
 			const bool          sleepless = c.hold == kPale && !QuestDone("DA16");
 			const bool          cheap = c.hold == kRift || sleepless;
-			const int           bribe = (std::max)(25, c.bounty * (cheap ? 1 : 3));
+			const bool          murder = c.kind == Kind::kMurder;  // hard to talk or buy your way out of
+			const int           bribe = (std::max)(25, c.bounty * (cheap ? 1 : 3)) * (murder ? 3 : 1);
 			// searched: what was taken is on you, and that's that
 			if (a_clues > 1 && Evidence(c)) {
 				MakeWanted(c, "The guard searches you and turns up what was taken.");
 				return;
 			}
 			std::string text = fmt::format("{}: \"Stop there. I have questions about the {}.\"", a_guard, Headline(c));
-			if (a_clues > 1) {
+			if (a_packed) {
+				text += " \"And what's this in your pack? It's just what the witness described.\"";
+			} else if (a_clues > 1) {
 				text += " \"You're a suspect. Turn out your pockets.\"";
 			}
 			g_asking = true;
 			g_askingSince = Util::Days();
 			Util::Ask(text, { "Deny it", "Blame someone else", fmt::format("Bribe ({} gold)", bribe), "Confess", "Walk away" },
-				[id, bribe, a_clues, sleepless, cheap](int i) {
+				[id, bribe, a_clues, sleepless, cheap, murder](int i) {
 					Answered();
 					auto* c = Find(id);
 					auto* player = RE::PlayerCharacter::GetSingleton();
@@ -277,8 +307,9 @@ namespace Law
 					const int roll = Util::Roll(0, 99);
 					switch (i) {
 					case 0:
-						if (roll < 30 + speech / 2 - (a_clues - 1) * 20 + (c->innocent ? 25 : 0) + (sleepless ? 20 : 0) -
-										(c->hold == kReach ? 15 : 0)) {
+						if (const int chance = 30 + speech / 2 - (a_clues - 1) * 20 + (c->innocent ? 25 : 0) + (sleepless ? 20 : 0) -
+											   (c->hold == kReach ? 15 : 0);
+							roll < (murder && !c->innocent ? chance / 4 : chance)) {
 							Util::Notify("The guard believes you, for now.");
 							c->suspicion -= 40.0f;
 						} else {
@@ -295,7 +326,7 @@ namespace Law
 							if (player->GetGoldAmount() < bribe) {
 								Util::Notify("You don't have that much.");
 								c->suspicion += 20.0f;
-							} else if (roll < (c->hold == kHaafingar ? 30 : cheap ? 90 : 65)) {
+							} else if (roll < (murder ? (c->hold == kHaafingar ? 5 : cheap ? 20 : 10) : c->hold == kHaafingar ? 30 : cheap ? 90 : 65)) {
 								player->RemoveItem(gold, bribe, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 								Util::Notify("The guard pockets the gold. This never happened.");
 								c->stage = Stage::kClosed;
@@ -348,8 +379,8 @@ namespace Law
 				if (c.stage == Stage::kClosed || c.stage == Stage::kCold) {
 					continue;
 				}
-				// word of anything serious reaches the other holds, soonest from Solitude
-				if (!c.spread && !c.innocent && SeverityOf(c.kind) > 0 && a_now - c.day > (c.hold == kHaafingar ? 0.5f : 2.0f)) {
+				// word of an assault or grave robbing drifts to the other holds (a murder goes by courier)
+				if (!c.spread && !c.innocent && SeverityOf(c.kind) == 1 && a_now - c.day > (c.hold == kHaafingar ? 0.5f : 2.0f)) {
 					c.spread = 1;
 					Util::Notify(fmt::format("Couriers carry word of the {} to the other holds.", Headline(c)));
 				}
@@ -447,6 +478,9 @@ namespace Law
 				if (clues == 0) {
 					continue;
 				}
+				// changed clothes? a guard with a reason to stop you goes through your pack
+				const bool packed = !match && CarriesDescribed(c.looks);
+				clues += packed ? 1 : 0;
 				if (guard->GetPosition().GetDistance(player->GetPosition()) > kQuestionRange) {
 					if (a_now - g_approach > 0.005f) {
 						g_approach = a_now;
@@ -464,7 +498,7 @@ namespace Law
 				if (goods && clues > 1) {
 					MakeWanted(c, "The guard searches you and turns up what was taken.");
 				} else {
-					Question(c, Util::NameOf(guard), clues);
+					Question(c, Util::NameOf(guard), clues, packed);
 				}
 				break;
 			}
@@ -570,6 +604,11 @@ namespace Law
 			io(s.nextNotice);
 			for (auto& c : s.contracts) {
 				io(c.slot); io.Form(c.note); io.Form(c.board); io.Form(c.place); io(c.posted); io(c.shown);
+			}
+			if (io.version >= 5) {
+				for (auto& c : s.cases) {
+					io.Form(c.courier); io(c.courierState); io(c.courierDue);
+				}
 			}
 			if (io.version >= 4) {
 				io.Form(s.heimskrSpot);
@@ -903,6 +942,7 @@ namespace Law
 		Posters::OnDataLoaded();
 		Watch::OnDataLoaded();
 		Notices::OnDataLoaded();
+		Courier::OnDataLoaded();
 	}
 
 	void Update(float a_delta)
@@ -931,6 +971,7 @@ namespace Law
 		Contracts::Update(now);
 		Posters::Update(now);
 		Notices::Update(now);
+		Courier::Update(now);
 		g_tick = 0.0f;
 	}
 
@@ -960,5 +1001,6 @@ namespace Law
 		g_lastDay = -1.0f;
 		g_approach = 0.0f;
 		Watch::Revert();
+		Courier::Revert();
 	}
 }

@@ -58,6 +58,9 @@ namespace Law
 		RE::FormID    marker = 0;      // at the scene
 		RE::FormID    taken[3] = {};   // the victim's things
 		float         lastLook = 0.0f;  // a cold case: when it was last checked against you
+		RE::FormID    courier = 0;      // a murder's dispatch rider
+		std::uint32_t courierState = 0;
+		float         courierDue = 0.0f;
 	};
 
 	struct Framed  // someone you blamed, sitting in jail

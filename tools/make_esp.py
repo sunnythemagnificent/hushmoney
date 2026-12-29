@@ -260,6 +260,22 @@ def bounty_quest(slot):
     return record("QUST", fid(BOUNTY_QUEST + slot), p)
 
 
+COURIER_QUEST = 0x849
+
+
+def courier_quest():   # the marker that leads to a murder's dispatch rider
+    p = (sub("EDID", zstr("HM_Courier")) + sub("FULL", zstr("The Dispatch")) +
+         sub("DNAM", u16(0x0008) + u8(60) + u8(0xFF) + u32(0) + u32(8)) + sub("NEXT", b""))
+    p += sub("INDX", u16(10) + u8(0) + u8(0)) + sub("QSDT", u8(0)) + sub("CNAM", zstr(
+        "A courier is about to ride out with word of a killing. If the dispatch never leaves, the other holds won't hear of it."))
+    p += sub("QOBJ", u16(10)) + sub("FNAM", u32(0)) + sub("NNAM", zstr("Stop the courier"))
+    p += sub("QSTA", i32(0) + u32(0))
+    p += sub("ANAM", u32(1))
+    p += (sub("ALST", u32(0)) + sub("ALID", zstr("Target")) + sub("FNAM", u32(OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT)) +
+          sub("VTCK", u32(0)) + sub("ALED", b""))
+    return record("QUST", fid(COURIER_QUEST), p)
+
+
 def notice(slot, dead):
     terms = ("Dead or alive. Bring them, or their head, to any hold guard.\nReward: 800 gold." if dead else
              "Wanted alive, to stand trial. Bring them to any hold guard.\nReward: 500 gold, half if they die.")
@@ -332,8 +348,8 @@ def build(life_detected):
             group("ACTI", poster()) +
             group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True))) +
             group("ARMA", addons) + group("ARMO", armor) +
-            group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS))) + group("DLBR", branches()))
-    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), NOTICE + BOUNTY_SLOTS * 2 - 1])
+            group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS)) + courier_quest()) + group("DLBR", branches()))
+    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), NOTICE + BOUNTY_SLOTS * 2 - 1, COURIER_QUEST])
     hedr = struct.pack("<fiI", 1.70, COUNT, top_id + 1)
     tes4 = (sub("HEDR", hedr) + sub("CNAM", zstr("evodube")) +
             sub("SNAM", zstr("Hush Money: pay off the witness before they tell the guards")) +
@@ -371,6 +387,7 @@ def write_ids():
         lines.append(f"\tinline constexpr RE::FormID kInfo{k} = 0x{INFO_ID[k]:X};")
     lines.append(f"\tinline constexpr RE::FormID kBountyQuest = 0x{BOUNTY_QUEST:X};  // and the next two")
     lines.append(f"\tinline constexpr RE::FormID kNotice = 0x{NOTICE:X};  // + slot * 2, + 1 for dead or alive")
+    lines.append(f"\tinline constexpr RE::FormID kCourierQuest = 0x{COURIER_QUEST:X};")
     lines.append(f"\tinline constexpr int kBountySlots = {BOUNTY_SLOTS};")
     lines += ["", "\t// Skyrim.esm", f"\tinline constexpr RE::FormID kGold = 0x{GOLD:06X};  // Gold001", f"\tinline constexpr RE::FormID kGuardFaction = 0x{GUARD_FACTION:06X};  // IsGuardFaction", "}", ""]
     open(os.path.join(ROOT, "src", "EspIds.h"), "w", newline="\n").write("\n".join(lines))
