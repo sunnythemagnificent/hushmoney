@@ -138,6 +138,15 @@ namespace Notices
 			spdlog::info("Posting \"{}\" on board {:08X}", c.title, a_board->GetFormID());
 			Util::Method(static_cast<RE::VMTypeID>(RE::TESObjectREFR::FORMTYPE), a_board, "ObjectReference", "AddItem",
 				RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(note.get()), std::int32_t{ 1 }, true));
+			// say whether it really landed: boards have been seen to stay empty
+			Util::Later(1500, [board = a_board->GetFormID(), id = book->GetFormID()] {
+				auto* b = RE::TESForm::LookupByID<RE::TESObjectREFR>(board);
+				auto* n = RE::TESForm::LookupByID<RE::TESObjectBOOK>(id);
+				if (b && n) {
+					auto inside = b->GetInventoryCounts();
+					spdlog::info("Board {:08X} now holds {} of that note, {} kinds of item in all", board, inside[n], inside.size());
+				}
+			});
 		}
 
 		std::vector<RE::TESObjectREFR*> Boards()

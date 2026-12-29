@@ -2,6 +2,9 @@
 // Small helpers. Everything here is called on the game's main thread.
 #pragma once
 
+	// run on the game's thread after a real-time wait (menus stop the player's update, so it can't count there)
+	void Later(int a_ms, std::function<void()> a_then);
+
 namespace Util
 {
 	void Notify(const std::string& a_text);

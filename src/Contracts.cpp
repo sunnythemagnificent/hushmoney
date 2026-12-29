@@ -742,24 +742,27 @@ namespace Contracts
 			}
 			rows.push_back("Step away");
 			what.push_back(3);
-			Util::Ask("What will you read?", rows, [a_board, what](int i) {
-				const int pick = i >= 0 && i < static_cast<int>(what.size()) ? what[i] : 3;
-				if (pick == 0) {
-					OpenBoard(a_board);
-					return;
-				}
+			// shut the board first and ask once it's gone: UIHOLD can't draw over its own container screen
+			Util::Later(150, [a_board, rows, what] {
 				CloseBoard();
-				if (pick == 1) {
-					const auto here = Law::Get().hold;
-					Offer(here ? here : RE::FormID{ 0x000267EA });
-				} else if (pick == 2) {
-					Util::Ask(CrimeNews(Law::Get().hold), { "Look at the missives", "Close" }, [a_board](int next) {
-						if (next == 0) {
+				Util::Later(350, [a_board, rows, what] {
+					Util::Ask("What will you read?", rows, [a_board, what](int i) {
+						const int pick = i >= 0 && i < static_cast<int>(what.size()) ? what[i] : 3;
+						if (pick == 0) {
 							OpenBoard(a_board);
+						} else if (pick == 1) {
+							const auto here = Law::Get().hold;
+							Offer(here ? here : RE::FormID{ 0x000267EA });
+						} else if (pick == 2) {
+							Util::Ask(CrimeNews(Law::Get().hold), { "Look at the missives", "Close" }, [a_board](int next) {
+								if (next == 0) {
+									OpenBoard(a_board);
+								}
+							}, "Crime notices");
 						}
-					}, "Crime notices");
-				}
-			}, "Notice board");
+					}, "Notice board");
+				});
+			});
 		}
 
 		class BoardSink : public RE::BSTEventSink<RE::TESActivateEvent>

@@ -3,7 +3,9 @@
 
 #include "UIHOLDMenuAPI.h"
 
+#include <chrono>
 #include <deque>
+#include <thread>
 
 namespace Util
 {
@@ -37,6 +39,7 @@ namespace Util
 			std::function<void(int)> then;
 			std::string              title;
 			int                      onClose = 0;
+			int                      tries = 0;
 			std::uintptr_t           serial = 0;
 		};
 
@@ -107,6 +110,17 @@ namespace Util
 			spdlog::info("Popup \"{}\" answered: id \"{}\", tab {}", g_up->title, a_id, a_tab);
 			const auto box = g_up;
 			if (a_tab < 0 || a_id == "~replaced") {  // UIHOLD never got to show it
+				// another screen is often still letting go of the keys (a board just closed): try again shortly
+				if (box->tries++ < 8) {
+					Later(250, [box] {
+						if (g_up == box && !Show(*box)) {
+							g_up = nullptr;
+							Vanilla(*box);
+							Next();
+						}
+					});
+					return;
+				}
 				g_up = nullptr;
 				Vanilla(*box);
 				Next();
@@ -151,6 +165,14 @@ namespace Util
 			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
 			vm->DispatchStaticCall("Debug", "Notification", args, cb);
 		}
+	}
+
+	void Later(int a_ms, std::function<void()> a_then)
+	{
+		std::thread([a_ms, then = std::move(a_then)] {
+			std::this_thread::sleep_for(std::chrono::milliseconds(a_ms));
+			SKSE::GetTaskInterface()->AddTask(then);
+		}).detach();
 	}
 
 	void Ask(const std::string& a_text, const std::vector<std::string>& a_buttons, std::function<void(int)> a_then,
