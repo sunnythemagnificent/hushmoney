@@ -160,6 +160,7 @@ namespace Hush
 		// Debug.Notification (CommonLib's own isn't in this commit)
 		void Notify(const std::string& a_text)
 		{
+			spdlog::info("Message: {}", a_text);
 			auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
 			if (!vm) {
 				return;

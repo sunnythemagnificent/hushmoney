@@ -20,6 +20,7 @@ namespace Util
 
 			void Run(std::uint8_t a_button) override
 			{
+				spdlog::info("Message box answered: choice {}", a_button);
 				if (then) {
 					SKSE::GetTaskInterface()->AddTask([f = then, b = static_cast<int>(a_button)] { f(b); });
 				}
@@ -51,6 +52,7 @@ namespace Util
 
 		void Vanilla(const Box& a_box)
 		{
+			spdlog::info("Popup \"{}\" shown as the game's message box", a_box.title);
 			RE::BSString               body(a_box.text.c_str());
 			RE::BSTArray<RE::BSString> buttons;
 			for (const auto& b : a_box.buttons) {
@@ -102,6 +104,7 @@ namespace Util
 			if (!g_up || g_up->serial != a_serial) {
 				return;  // from before a load
 			}
+			spdlog::info("Popup \"{}\" answered: id \"{}\", tab {}", g_up->title, a_id, a_tab);
 			const auto box = g_up;
 			if (a_tab < 0 || a_id == "~replaced") {  // UIHOLD never got to show it
 				g_up = nullptr;
@@ -142,6 +145,7 @@ namespace Util
 
 	void Notify(const std::string& a_text)
 	{
+		spdlog::info("Message: {}", a_text);
 		if (auto* vm = VM()) {
 			auto*                                                    args = RE::MakeFunctionArguments(RE::BSFixedString(a_text));
 			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
@@ -152,6 +156,10 @@ namespace Util
 	void Ask(const std::string& a_text, const std::vector<std::string>& a_buttons, std::function<void(int)> a_then,
 		const std::string& a_title, int a_onClose)
 	{
+		spdlog::info("Popup \"{}\": {}", a_title, a_text);
+		for (std::size_t i = 0; i < a_buttons.size(); ++i) {
+			spdlog::info("  choice {}: {}", i, a_buttons[i]);
+		}
 		auto box = std::make_shared<Box>();
 		box->text = a_text;
 		box->buttons = a_buttons;
