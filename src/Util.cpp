@@ -287,6 +287,11 @@ namespace Util
 		for (auto& h : pl->highActorHandles) {
 			auto  ptr = h.get();
 			auto* a = ptr.get();
+			// indoors, only the same room: someone out in the street isn't nearby
+			auto* here = player->GetParentCell();
+			if (here && here->IsInteriorCell() && a && a->GetParentCell() != here) {
+				continue;
+			}
 			if (a && a != player && !a->IsDead() && a->Is3DLoaded() && a->GetPosition().GetDistance(player->GetPosition()) < a_radius) {
 				out.push_back(a);
 			}

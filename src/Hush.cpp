@@ -599,9 +599,9 @@ namespace Hush
 			return fac && a->IsInFaction(fac);
 		}
 
-		// A guard only counts if they could really have seen it: in the same interior as the player, or close by
-		// outside. (The game lists guards elsewhere among those who "know" of a crime too.)
-		bool GuardNearby(RE::PlayerCharacter* a_player, RE::Actor* a)
+		// Someone only counts if they could really have seen it: in the same interior as the player, or close by
+		// outside. (The game lists people elsewhere among those who "know" of a crime too.)
+		bool WasThere(RE::PlayerCharacter* a_player, RE::Actor* a)
 		{
 			auto* here = a_player->GetParentCell();
 			if (here && here->IsInteriorCell()) {
@@ -632,16 +632,14 @@ namespace Hush
 						for (auto& h : c->actorsKnowOfCrime) {
 							auto ptr = h.get();
 							auto* a = ptr.get();
-							if (!a || a == a_player || a->IsDead() || a->IsPlayerTeammate() || !Util::IsPerson(a)) {
+							if (!a || a == a_player || a->IsDead() || a->IsPlayerTeammate() || !Util::IsPerson(a) || !WasThere(a_player, a)) {
 								continue;
 							}
 							if (g_guards && a->IsInFaction(g_guards)) {  // (Actor::IsGuard's flag is set on shopkeepers too)
-								if (GuardNearby(a_player, a)) {
-									if (!guardHere) {
-										spdlog::info("Guard {} ({:08X}) saw the crime", Name(a), a->GetFormID());
-									}
-									guardHere = true;
+								if (!guardHere) {
+									spdlog::info("Guard {} ({:08X}) saw the crime", Name(a), a->GetFormID());
 								}
+								guardHere = true;
 							} else if (IsOwner(a, c->owner)) {
 								// the victim saw it: they don't take bribes
 								if (!owner) {
