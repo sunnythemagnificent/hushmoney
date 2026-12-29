@@ -23,6 +23,8 @@ namespace EspIds
 	inline constexpr RE::FormID kAskFaction = 0x84F;
 	inline constexpr RE::FormID kAskStage = 0x880;
 	inline constexpr RE::FormID kNameCount = 0x881;
+	inline constexpr RE::FormID kAskKind = 0x899;
+	inline constexpr RE::FormID kTopicGreet = 0x89A;
 	inline constexpr RE::FormID kTopicPay = 0x811;
 	inline constexpr RE::FormID kTopicBroke = 0x812;
 	inline constexpr RE::FormID kTopicRefuse = 0x813;
@@ -48,6 +50,13 @@ namespace EspIds
 	inline constexpr RE::FormID kTopicQnamec = 0x858;
 	inline constexpr RE::FormID kTopicQnamed = 0x859;
 	inline constexpr RE::FormID kTopicQnamee = 0x85A;
+	inline constexpr RE::FormID kInfoStop1 = 0x89B;
+	inline constexpr RE::FormID kInfoStop2 = 0x89C;
+	inline constexpr RE::FormID kInfoStop3 = 0x89D;
+	inline constexpr RE::FormID kInfoStop4 = 0x89E;
+	inline constexpr RE::FormID kInfoStop5 = 0x89F;
+	inline constexpr RE::FormID kInfoStop6 = 0x8A0;
+	inline constexpr RE::FormID kInfoArrest1 = 0x8A1;
 	inline constexpr RE::FormID kInfoPay1 = 0x833;
 	inline constexpr RE::FormID kInfoPay2 = 0x834;
 	inline constexpr RE::FormID kInfoBroke1 = 0x835;

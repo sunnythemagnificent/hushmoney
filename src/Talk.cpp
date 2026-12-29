@@ -29,6 +29,7 @@ namespace Talk
 		RE::TESFaction*     g_faction = nullptr;
 		RE::TESGlobal*      g_stage = nullptr;  // 1: the answers, 2: the names
 		RE::TESGlobal*      g_count = nullptr;
+		RE::TESGlobal*      g_kind = nullptr;
 		RE::TESTopic*       g_bribe = nullptr;
 		RE::TESTopic*       g_names[kNames]{};
 
@@ -58,6 +59,7 @@ namespace Talk
 		g_faction = dh->LookupForm<RE::TESFaction>(EspIds::kAskFaction, EspIds::kPlugin);
 		g_stage = dh->LookupForm<RE::TESGlobal>(EspIds::kAskStage, EspIds::kPlugin);
 		g_count = dh->LookupForm<RE::TESGlobal>(EspIds::kNameCount, EspIds::kPlugin);
+		g_kind = dh->LookupForm<RE::TESGlobal>(EspIds::kAskKind, EspIds::kPlugin);
 		g_bribe = dh->LookupForm<RE::TESTopic>(EspIds::kTopicQbribe, EspIds::kPlugin);
 		const RE::FormID ids[kNames] = { EspIds::kTopicQnamea, EspIds::kTopicQnameb, EspIds::kTopicQnamec, EspIds::kTopicQnamed,
 			EspIds::kTopicQnamee };
@@ -76,6 +78,9 @@ namespace Talk
 		}
 		g_bribe->fullName = fmt::format("Perhaps {} gold clears this up.", a_question.bribe).c_str();
 		a_guard->AddToFaction(g_faction, 0);
+		if (g_kind) {
+			g_kind->value = static_cast<float>(a_question.kind);
+		}
 		Stage(1);
 		g_open = Open{ a_guard->GetFormID(), std::move(a_question), {}, std::chrono::steady_clock::now(), false };
 		a_guard->ActivateRef(player, 0, nullptr, 1, false);  // as if you had walked up and spoken to them

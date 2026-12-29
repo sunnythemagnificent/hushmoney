@@ -1,3 +1,10 @@
+HM_Quest_HM_Stop_0000089B_1.wav 3.5
+HM_Quest_HM_Stop_0000089C_1.wav 3.5
+HM_Quest_HM_Stop_0000089D_1.wav 3.5
+HM_Quest_HM_Stop_0000089E_1.wav 3.5
+HM_Quest_HM_Stop_0000089F_1.wav 3.5
+HM_Quest_HM_Stop_000008A0_1.wav 3.5
+HM_Quest_HM_Stop_000008A1_1.wav 3.0
 HM_Quest_HM_Pay_00000833_1.wav 2.4
 HM_Quest_HM_Pay_00000834_1.wav 2.6
 HM_Quest_HM_Broke_00000835_1.wav 3.0

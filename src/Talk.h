@@ -7,6 +7,7 @@ namespace Talk
 	struct Question
 	{
 		int                                   bribe = 0;
+		int                                   kind = 0;  // Law::Kind: picks what the guard says first
 		std::function<void(int)>              answer;    // 0 deny, 2 bribe, 3 confess, 4 walk away (or walked off)
 		std::function<std::vector<RE::FormID>()> suspects;  // who can be pointed at right now
 		std::function<void(RE::FormID)>       named;
