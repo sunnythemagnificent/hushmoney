@@ -203,8 +203,10 @@ namespace Watch
 			return name.find("Thalmor") != std::string::npos || name == "Elenwen" || name == "Ondolemar" || name == "Ancano";
 		}
 
-		// while the war runs, an Imperial city enforces the ban and anyone there may turn you in;
-		// otherwise only a Thalmor who sees it does anything
+		constexpr int kTipChance = 25;  // percent
+
+		// while the war runs, an Imperial city enforces the ban and anyone there turns you in;
+		// otherwise a Thalmor who sees it acts, and now and then someone else goes to tip them off
 		void Worship()
 		{
 			auto&      s = Law::Get();
@@ -223,11 +225,11 @@ namespace Watch
 					seer = a;
 					break;
 				}
-				if (strict && !teller && !Law::WontTell(a)) {
+				if (!teller && !Law::WontTell(a)) {
 					teller = a;
 				}
 			}
-			if (!seer && !teller) {
+			if (!seer && (!teller || (!strict && Util::Roll(0, 99) >= kTipChance))) {
 				return;
 			}
 			g_arrest.hold = s.hold;
