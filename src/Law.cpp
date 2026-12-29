@@ -8,6 +8,7 @@
 
 #include "Courier.h"
 #include "Plant.h"
+#include "Talk.h"
 #include "Config.h"
 #include "Contracts.h"
 #include "Justice.h"
@@ -240,17 +241,43 @@ namespace Law
 			}
 		}
 
-		void Blame(std::uint32_t a_case)
+		std::vector<RE::FormID> Suspects()
 		{
-			std::vector<RE::FormID>  who;
-			std::vector<std::string> names;
+			std::vector<RE::FormID> who;
 			for (auto* a : Util::Nearby(2500.0f)) {
 				// never children, followers, guards, anyone the game needs alive or anyone holding up a quest
 				if (who.size() < 5 && Util::IsPerson(a) && !a->IsChild() && !a->IsPlayerTeammate() && !a->IsEssential() && !a->IsProtected() &&
 					!a->HasQuestObject() && !Util::IsGuard(a)) {
 					who.push_back(a->GetFormID());
-					names.push_back(Util::NameOf(a));
 				}
+			}
+			return who;
+		}
+
+		void Named(std::uint32_t a_case, RE::FormID a_who)
+		{
+			auto* c = Find(a_case);
+			if (!c) {
+				return;
+			}
+			c->accused = a_who;
+			c->verdict = Util::Days() + 0.1f;
+			Util::Notify("\"We'll look into it.\"");
+			// someone you point at within earshot knows who did it
+			if (auto* t = Util::ActorByID(a_who);
+				t && t->GetPosition().GetDistance(RE::PlayerCharacter::GetSingleton()->GetPosition()) < 600.0f) {
+				Util::Papyrus(t, "SetRelationshipRank",
+					RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton()), std::int32_t{ -1 }));
+			}
+		}
+
+		void Blame(std::uint32_t a_case)  // the popup's list, when there's no dialogue
+		{
+			const auto               who = Suspects();
+			std::vector<std::string> names;
+			for (const auto id : who) {
+				auto* a = Util::ActorByID(id);
+				names.push_back(a ? Util::NameOf(a) : "Someone");
 			}
 			if (who.empty()) {
 				Util::Notify("There's nobody here to point at.");
@@ -260,24 +287,15 @@ namespace Law
 			g_asking = true;
 			Util::Ask("Who did it?", names, [a_case, who](int i) {
 				Answered();
-				auto* c = Find(a_case);
-				if (!c || i < 0 || i >= static_cast<int>(who.size())) {
-					return;
-				}
-				c->accused = who[i];
-				c->verdict = Util::Days() + 0.1f;
-				Util::Notify("\"We'll look into it.\"");
-				// someone you point at within earshot knows who did it
-				if (auto* t = Util::ActorByID(who[i]);
-					t && t->GetPosition().GetDistance(RE::PlayerCharacter::GetSingleton()->GetPosition()) < 600.0f) {
-					Util::Papyrus(t, "SetRelationshipRank",
-						RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton()), std::int32_t{ -1 }));
+				if (i >= 0 && i < static_cast<int>(who.size())) {
+					Named(a_case, who[i]);
 				}
 			}, "Questioning");
 		}
 
-		void Question(Case& c, const std::string& a_guard, int a_clues, bool a_packed)
+		void Question(Case& c, RE::Actor* a_who, int a_clues, bool a_packed)
 		{
+			const std::string   a_guard = Util::NameOf(a_who);
 			const std::uint32_t id = c.id;
 			const bool          sleepless = c.hold == kPale && !QuestDone("DA16");
 			const bool          cheap = c.hold == kRift || sleepless;
@@ -296,7 +314,7 @@ namespace Law
 			}
 			g_asking = true;
 			g_askingSince = Util::Days();
-			Util::Ask(text, { "Deny it", "Blame someone else", fmt::format("Bribe ({} gold)", bribe), "Confess", "Walk away" },
+			std::function<void(int)> answer =
 				[id, bribe, a_clues, sleepless, cheap, murder](int i) {
 					Answered();
 					auto* c = Find(id);
@@ -349,7 +367,26 @@ namespace Law
 					if (c->stage != Stage::kClosed && c->stage != Stage::kWanted && c->suspicion >= kWanted) {
 						MakeWanted(*c, "The guards have made up their minds.");
 					}
-				}, a_guard);
+				};
+			auto popup = [text, bribe, answer, a_guard] {
+				g_asking = true;
+				Util::Ask(text, { "Deny it", "Blame someone else", fmt::format("Bribe ({} gold)", bribe), "Confess", "Walk away" }, answer,
+					a_guard);
+			};
+			Talk::Question spoken;
+			spoken.bribe = bribe;
+			spoken.answer = answer;
+			spoken.suspects = Suspects;
+			spoken.named = [id](RE::FormID who) {
+				Answered();
+				Named(id, who);
+			};
+			spoken.fallback = popup;
+			if (Talk::Ask(a_who, std::move(spoken))) {
+				Util::Notify(text);  // what they're asking, above the dialogue
+			} else {
+				popup();
+			}
 		}
 
 		// a guard goes to the scene and asks around
@@ -499,7 +536,7 @@ namespace Law
 				if (goods && clues > 1) {
 					MakeWanted(c, "The guard searches you and turns up what was taken.");
 				} else {
-					Question(c, Util::NameOf(guard), clues, packed);
+					Question(c, guard, clues, packed);
 				}
 				break;
 			}
@@ -956,12 +993,14 @@ namespace Law
 		Watch::OnDataLoaded();
 		Notices::OnDataLoaded();
 		Courier::OnDataLoaded();
+		Talk::OnDataLoaded();
 		::Plant::OnDataLoaded();
 	}
 
 	void Update(float a_delta)
 	{
 		Watch::Frame(a_delta);
+		Talk::Update();
 		g_tick += a_delta;
 		if (g_tick < 1.0f) {
 			return;
@@ -1017,6 +1056,7 @@ namespace Law
 		g_approach = 0.0f;
 		Watch::Revert();
 		Courier::Revert();
+		Talk::Revert();
 		::Plant::Revert();
 	}
 }

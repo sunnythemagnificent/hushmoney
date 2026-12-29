@@ -28,6 +28,7 @@
 #include "EspIds.h"
 #include "Contracts.h"
 #include "Plant.h"
+#include "Talk.h"
 #include "Justice.h"
 #include "Law.h"
 #include "Util.h"
@@ -1048,6 +1049,8 @@ namespace Hush
 				Contracts::Interview(a);
 			} else if (a_what == 6) {
 				Plant::Tell(a);
+			} else if (a_what >= 10) {
+				Talk::Said(a_what);
 			} else {
 				std::lock_guard lk(g_mtx);
 				Witness*        w = nullptr;
@@ -1263,7 +1266,11 @@ namespace Hush
 		g_canTell = local(EspIds::kCanTell) ? local(EspIds::kCanTell)->As<RE::TESGlobal>() : nullptr;
 		g_actions = { { id(EspIds::kInfoCharm1), 0 }, { id(EspIds::kInfoThreat1), 1 }, { id(EspIds::kInfoNews1), 2 },
 			{ id(EspIds::kInfoBounts1), 3 }, { id(EspIds::kInfoTurnIn1), 4 }, { id(EspIds::kInfoAsk1), 5 },
-			{ id(EspIds::kInfoTell1), 6 } };
+			{ id(EspIds::kInfoTell1), 6 },
+			{ id(EspIds::kInfoQdeny1), 10 }, { id(EspIds::kInfoQblame1), 11 }, { id(EspIds::kInfoQbribe1), 12 },
+			{ id(EspIds::kInfoQconfess1), 13 }, { id(EspIds::kInfoQwalk1), 14 }, { id(EspIds::kInfoQnever1), 15 },
+			{ id(EspIds::kInfoQnamea1), 20 }, { id(EspIds::kInfoQnameb1), 21 }, { id(EspIds::kInfoQnamec1), 22 },
+			{ id(EspIds::kInfoQnamed1), 23 }, { id(EspIds::kInfoQnamee1), 24 } };
 		g_guards = RE::TESForm::LookupByID<RE::TESFaction>(EspIds::kGuardFaction);
 		g_ready = g_faction && g_price && g_glow && g_topicPay && g_topicBroke && g_gold && g_infoPay[0] && g_infoPay[1] &&
 		          g_infoReport[0] && g_infoReport[1] && g_topicBounty && g_guardBounty && g_infoBounty;

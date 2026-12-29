@@ -38,6 +38,7 @@ Built on top of Hush Money; each part can be switched off under `[Law]` in `Hush
 - **Changing clothes**: a guard with a reason to stop you checks your pack. Two described pieces, or one rare or enchanted one, count against you.
 - **Murder** is very hard to deny, bribe or pin on someone else. A courier sets out to warn the other holds, with a journal marker: kill them, buy the dispatch or scare it out of them, at the scene or out on the road, before they reach the next hold.
 - **Planting evidence**: reverse-pickpocket something from a case onto someone, then tell a guard, who walks over and searches them. If you are standing there, they accuse you back. Once out of jail, they may send hired blades with a letter: two for a theft, three for assault or grave robbing, four for murder.
+- **Questioning** happens in the dialogue menu: deny, name someone, bribe, confess or refuse. Leaving the conversation counts as walking away. If a guard cannot be spoken to, a pop-up asks instead.
 - **Sentences**: serve or work (smaller skill loss, a cellmate's tip), longer for murder, repeat offences and for Dark Elves, High Elves and Argonians in Windhelm, shorter for a Thane. The Guild's rescue costs a Delvin or Vex job. Solitude takes extra gold.
 - **Wrongful accusations**: a dropped scrap, witnesses, and a culprit carrying the goods.
 - **Talos**: praying at a shrine can get you arrested by the Thalmor. While the Empire holds a city during the war, anyone there may turn you in; otherwise only if a Thalmor sees. Heimskr is let go once the war ends.
