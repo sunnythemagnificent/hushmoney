@@ -271,7 +271,7 @@ namespace Justice
 						Util::Papyrus(a, "SetRelationshipRank",
 							RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton()), std::int32_t{ -1 }));
 						Util::Notify(fmt::format("{} is out of jail, and knows who put them there.", Util::NameOf(a)));
-						Plant::Grudge(a, hold);
+						Plant::Grudge(a, hold, f.kind);
 					}
 				}
 				return true;
@@ -422,7 +422,7 @@ namespace Justice
 		Hunt(a_now);
 	}
 
-	void Frame(RE::Actor* a_who, RE::FormID a_hold, bool a_knows)
+	void Frame(RE::Actor* a_who, RE::FormID a_hold, bool a_knows, Law::Kind a_kind)
 	{
 		auto* hold = RE::TESForm::LookupByID<RE::TESFaction>(a_hold);
 		auto* marker = hold ? hold->crimeData.factionJailMarker : nullptr;
@@ -434,7 +434,7 @@ namespace Justice
 		if (!home) {
 			return;
 		}
-		Law::Get().framed.push_back({ a_who->GetFormID(), home->GetFormID(), Util::Days() + 2.0f, a_knows ? 1u : 0u });
+		Law::Get().framed.push_back({ a_who->GetFormID(), home->GetFormID(), Util::Days() + 2.0f, a_knows ? 1u : 0u, a_kind });
 		a_who->MoveTo(marker);
 		if (a_knows) {
 			Util::Papyrus(a_who, "SetRelationshipRank",

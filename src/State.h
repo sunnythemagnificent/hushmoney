@@ -70,6 +70,7 @@ namespace Law
 		RE::FormID    home = 0;  // a marker where they stood
 		float         until = 0.0f;
 		std::uint32_t knows = 0;  // they know it was you
+		Kind          kind = Kind::kSteal;  // what you put on them
 	};
 
 	struct Contract  // a bounty you took
@@ -135,6 +136,7 @@ namespace Law
 		RE::FormID actor = 0;
 		RE::FormID hold = 0;
 		float      due = 0.0f;
+		Kind       kind = Kind::kSteal;
 	};
 
 	struct State

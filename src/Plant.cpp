@@ -23,7 +23,7 @@ namespace Plant
 			std::chrono::steady_clock::time_point started, walked;
 		};
 		std::optional<Search> g_search;
-		RE::TESObjectBOOK*    g_letter = nullptr;
+		RE::TESObjectBOOK*    g_letters[4]{};  // theft, assault, grave, murder
 
 		Law::Case* FindCase(std::uint32_t a_id)
 		{
@@ -119,7 +119,7 @@ namespace Plant
 			}
 			c.stage = Law::Stage::kClosed;
 			Util::Notify(fmt::format("The guards take {} away for the {}.", Util::NameOf(a_who), Law::Headline(c)));
-			Justice::Frame(a_who, c.hold, a_knows);
+			Justice::Frame(a_who, c.hold, a_knows, c.kind);
 		}
 
 		void Accused(std::uint32_t a_case, RE::FormID a_who)
@@ -203,6 +203,11 @@ namespace Plant
 			}
 		}
 
+		int LetterFor(Law::Kind a_kind)
+		{
+			return a_kind == Law::Kind::kMurder ? 3 : a_kind == Law::Kind::kGrave ? 2 : a_kind == Law::Kind::kAssault ? 1 : 0;
+		}
+
 		void SendThugs(const Law::Grudge& g)
 		{
 			auto*       player = RE::PlayerCharacter::GetSingleton();
@@ -224,24 +229,26 @@ namespace Plant
 				return;
 			}
 			auto* who = Util::ActorByID(g.actor);
-			if (g_letter && who) {
-				g_letter->fullName = fmt::format("{}'s Letter", Util::NameOf(who)).c_str();
+			auto* letter = g_letters[LetterFor(g.kind)];
+			const int count = 2 + Law::SeverityOf(g.kind);  // the worse the lie, the more they pay for
+			if (letter && who) {
+				letter->fullName = fmt::format("{}'s Letter", Util::NameOf(who)).c_str();
 			}
 			const float behind = player->data.angle.z + 3.14159f;
-			for (int i = 0; i < 2; ++i) {
+			for (int i = 0; i < count; ++i) {
 				auto  ref = player->PlaceObjectAtMe(base, false);
 				auto* a = ref ? ref->As<RE::Actor>() : nullptr;
 				if (!a) {
 					continue;
 				}
-				const float angle = behind + (i == 0 ? -0.4f : 0.4f);
+				const float angle = behind + 0.45f * (static_cast<float>(i) - static_cast<float>(count - 1) / 2.0f);
 				Util::Papyrus(a, "RemoveFromAllFactions", RE::MakeFunctionArguments());
 				a->SetPosition({ player->GetPositionX() + 700.0f * std::sin(angle), player->GetPositionY() + 700.0f * std::cos(angle),
 								   player->GetPositionZ() + 30.0f },
 					true);
 				a->SetDisplayName("Hired Blade", true);
-				if (i == 0 && g_letter) {
-					a->AddObjectToContainer(g_letter, nullptr, 1, nullptr);
+				if (i == 0 && letter) {
+					a->AddObjectToContainer(letter, nullptr, 1, nullptr);
 				}
 				Util::Papyrus(a, "StartCombat", RE::MakeFunctionArguments(static_cast<RE::Actor*>(player)));
 			}
@@ -252,15 +259,21 @@ namespace Plant
 	void OnDataLoaded()
 	{
 		auto* dh = RE::TESDataHandler::GetSingleton();
-		g_letter = dh->LookupForm<RE::TESObjectBOOK>(EspIds::kLetter, EspIds::kPlugin);
-		for (auto* book : dh->GetFormArray<RE::TESObjectBOOK>()) {  // it looks like one of the game's notes
+		RE::TESObjectBOOK* like = nullptr;  // the letters look like one of the game's notes
+		for (auto* book : dh->GetFormArray<RE::TESObjectBOOK>()) {
 			const char* model = book ? book->GetModel() : nullptr;
 			std::string lower = model ? model : "";
 			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-			if (g_letter && lower.find("note") != std::string::npos && book->data.type.underlying() == 255) {
-				g_letter->SetModel(book->GetModel());
-				g_letter->inventoryModel = book->inventoryModel;
+			if (lower.find("note") != std::string::npos && book->data.type.underlying() == 255) {
+				like = book;
 				break;
+			}
+		}
+		for (int i = 0; i < 4; ++i) {
+			g_letters[i] = dh->LookupForm<RE::TESObjectBOOK>(EspIds::kLetter + i, EspIds::kPlugin);
+			if (g_letters[i] && like) {
+				g_letters[i]->SetModel(like->GetModel());
+				g_letters[i]->inventoryModel = like->inventoryModel;
 			}
 		}
 		static PlantSink sink;
@@ -328,13 +341,14 @@ namespace Plant
 		}
 	}
 
-	void Grudge(RE::Actor* a_who, RE::FormID a_hold)
+	void Grudge(RE::Actor* a_who, RE::FormID a_hold, Law::Kind a_kind)
 	{
-		if (!a_who || Util::Roll(0, 99) >= 60) {
+		const int severity = Law::SeverityOf(a_kind);
+		if (!a_who || Util::Roll(0, 99) >= (severity == 2 ? 90 : severity == 1 ? 65 : 45)) {
 			return;  // some let it lie
 		}
 		const float due = Util::Days() + 0.5f + Util::Roll(0, 150) / 100.0f;
-		Law::Get().grudges.push_back({ a_who->GetFormID(), a_hold, due });
+		Law::Get().grudges.push_back({ a_who->GetFormID(), a_hold, due, a_kind });
 		spdlog::info("{} will send someone after you", Util::NameOf(a_who));
 	}
 

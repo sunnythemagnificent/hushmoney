@@ -21,7 +21,7 @@ namespace Law
 	namespace
 	{
 		constexpr std::uint32_t kRec = 'LAWS';
-		constexpr std::uint32_t kVersion = 6;
+		constexpr std::uint32_t kVersion = 7;
 
 		// crime factions
 		constexpr RE::FormID kWhiterun = 0x000267EA, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kRift = 0x0002816B,
@@ -230,7 +230,7 @@ namespace Law
 			const int  chance = 25 + static_cast<int>(speech / 2.0f);
 			if (Util::Roll(0, 99) < (c.kind == Kind::kMurder ? chance / 4 : chance)) {
 				const bool watching = target->GetPosition().GetDistance(RE::PlayerCharacter::GetSingleton()->GetPosition()) < 600.0f;
-				Justice::Frame(target, c.hold, watching);
+				Justice::Frame(target, c.hold, watching, c.kind);
 				Util::Notify(fmt::format("The guards take {} away for the {}.", Util::NameOf(target), Headline(c)));
 				c.stage = Stage::kClosed;
 			} else {
@@ -614,6 +614,14 @@ namespace Law
 			if (io.version >= 6) {
 				List(io, s.plants, [&](Plant& p) { io.Form(p.actor); io(p.caseId); io.Form(p.item); });
 				List(io, s.grudges, [&](Grudge& g) { io.Form(g.actor); io.Form(g.hold); io(g.due); });
+			}
+			if (io.version >= 7) {
+				for (auto& f : s.framed) {
+					io(f.kind);
+				}
+				for (auto& g : s.grudges) {
+					io(g.kind);
+				}
 			}
 			if (io.version >= 4) {
 				io.Form(s.heimskrSpot);

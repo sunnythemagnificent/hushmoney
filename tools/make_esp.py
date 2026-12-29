@@ -41,7 +41,8 @@ GOLD_GRADIENT = "Effects\\Gradients\\GradTurnMagic.dds"   # Turn Undead's golden
 IDS = {"Quest": 0x800, "Price": 0x801, "Faction": 0x802, "Glow": 0x803, "GuardBounty": 0x804,
        "Interview": 0x805, "TurnIn": 0x806, "Sack": 0x807, "NoHead": 0x808, "NoHeadAA": 0x809, "NoHeadKhajiitAA": 0x80A,
        "NoHeadArgonianAA": 0x80B, "Scrap": 0x80C, "Bundle": 0x80D, "Poster": 0x80E,
-       "CanTell": 0x84A, "Letter": 0x84B}
+       "CanTell": 0x84A, "Letter": 0x84B,
+       "LetterAssault": 0x84C, "LetterGrave": 0x84D, "LetterMurder": 0x84E}
 TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Broke's with the price)
     ("pay", "HM_Pay", "top", "Here's the gold. You didn't see anything."),
     ("broke", "HM_Broke", "top", "I don't have that much on me."),
@@ -279,13 +280,27 @@ def courier_quest():   # the marker that leads to a murder's dispatch rider
     return record("QUST", fid(COURIER_QUEST), p)
 
 
-def letter():   # carried by the blades someone you jailed has hired
-    text = ("<font face='$HandwrittenFont'>\nYou know the face. I sat in a cell for something that was theirs, "
-            "and I know who put it on me.\n\nHalf now. The rest when they've been made sorry.</font>")
-    p = (sub("EDID", zstr("HM_Letter")) + sub("OBND", b"\0" * 12) + sub("FULL", zstr("A Letter")) +
-         sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DESC", zstr(text)) +
-         sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("CNAM", zstr("")))
-    return record("BOOK", fid(IDS["Letter"]), p)
+LETTERS = [   # carried by the blades someone you jailed has hired: one for each kind of lie
+    ("Letter", "I sat in a cell for another's thieving, and I know who slipped it on me. Rough them up.\n\n"
+               "Half now. The rest when they've been made sorry."),
+    ("LetterAssault", "They laid a beating at my door that I never gave. I want them given one they won't forget.\n\n"
+                      "Take as many friends as you need."),
+    ("LetterGrave", "They named me a robber of the dead. My own kin spit when I pass. Put them in the ground they "
+                    "say I dug up.\n\nThe coin is good."),
+    ("LetterMurder", "They put a killing on me. A killing! I would have hanged for their work. I have sold all I own "
+                     "to pay you.\n\nDo not come back to say they lived."),
+]
+
+
+def letters():
+    out = b""
+    for key, words in LETTERS:
+        text = f"<font face='$HandwrittenFont'>\nYou know the face. {words}</font>"
+        p = (sub("EDID", zstr("HM_" + key)) + sub("OBND", b"\0" * 12) + sub("FULL", zstr("A Letter")) +
+             sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DESC", zstr(text)) +
+             sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("CNAM", zstr("")))
+        out += record("BOOK", fid(IDS[key]), p)
+    return out
 
 
 def notice(slot, dead):
@@ -358,7 +373,7 @@ def build(life_detected):
     body = (group("GLOB", globs) + group("FACT", faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack() + clue_item("Scrap", "HM_Scrap", "Torn Scrap", 0) +
                                                                           clue_item("Bundle", "HM_Bundle", "Bundle of Stolen Goods", 75)) +
             group("ACTI", poster()) +
-            group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True)) + letter()) +
+            group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True)) + letters()) +
             group("ARMA", addons) + group("ARMO", armor) +
             group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS)) + courier_quest()) + group("DLBR", branches()))
     top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), NOTICE + BOUNTY_SLOTS * 2 - 1, COURIER_QUEST])

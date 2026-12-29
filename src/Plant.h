@@ -11,5 +11,5 @@ namespace Plant
 
 	bool CanTell();                  // there's something on someone for a guard to find
 	void Tell(RE::Actor* a_guard);   // "I saw who did it. Search them."
-	void Grudge(RE::Actor* a_who, RE::FormID a_hold);  // out of jail, and knows who put them there
+	void Grudge(RE::Actor* a_who, RE::FormID a_hold, Law::Kind a_kind);  // out of jail, and knows who put them there
 }
