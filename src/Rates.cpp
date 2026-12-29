@@ -224,8 +224,8 @@ namespace Rates
 		std::string out;
 		for (int h = 0; h < kHolds; ++h) {
 			auto* f = g_faction[h];
-			if (!f) {
-				continue;
+			if (!f || f->GetFormID() != s.hold) {
+				continue;  // only the hold you're in
 			}
 			const int   bounty = static_cast<int>(player->GetCrimeGoldValue(f));
 			const auto  id = f->GetFormID();
@@ -250,7 +250,12 @@ namespace Rates
 			}
 			out += cases;
 		}
-		return out.empty() ? "No hold has anything on you." : out;
+		for (int h = 0; h < kHolds; ++h) {
+			if (g_faction[h] && g_faction[h]->GetFormID() == s.hold) {
+				return out.empty() ? fmt::format("{} has nothing on you.", kHoldNames[h]) : out;
+			}
+		}
+		return "You're in no hold's jurisdiction here.";
 	}
 
 	void ShowLedger()

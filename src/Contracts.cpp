@@ -657,13 +657,14 @@ namespace Contracts
 			}, "Bounties");
 		}
 
-		std::string CrimeNews()
+		// what's posted here: only this hold's own business
+		std::string CrimeNews(RE::FormID a_hold)
 		{
 			auto*                    player = RE::PlayerCharacter::GetSingleton();
 			std::vector<std::string> lines;
 			for (auto it = Law::Get().cases.rbegin(); it != Law::Get().cases.rend() && lines.size() < 4; ++it) {
 				const auto& c = *it;
-				if (c.stage == Law::Stage::kClosed || c.stage == Law::Stage::kCold) {
+				if (c.hold != a_hold || c.stage == Law::Stage::kClosed || c.stage == Law::Stage::kCold) {
 					continue;
 				}
 				// some crimes belong to no hold (other peoples' own law): leave the name off those
@@ -722,7 +723,9 @@ namespace Contracts
 		{
 			auto* board = RE::TESForm::LookupByID<RE::TESObjectREFR>(a_board);
 			Notices::Pinup(board);
-			const bool news = Config::Get().announcements && !Law::Get().cases.empty();
+			const auto& law = Law::Get();
+			const bool  news = Config::Get().announcements &&
+			                  std::any_of(law.cases.begin(), law.cases.end(), [&](const Law::Case& c) { return c.hold == law.hold; });
 			const bool bounties = Config::Get().bounties;
 			if (!news && !bounties) {
 				return;
@@ -750,7 +753,7 @@ namespace Contracts
 					const auto here = Law::Get().hold;
 					Offer(here ? here : RE::FormID{ 0x000267EA });
 				} else if (pick == 2) {
-					Util::Ask(CrimeNews(), { "Look at the missives", "Close" }, [a_board](int next) {
+					Util::Ask(CrimeNews(Law::Get().hold), { "Look at the missives", "Close" }, [a_board](int next) {
 						if (next == 0) {
 							OpenBoard(a_board);
 						}
@@ -882,10 +885,11 @@ namespace Contracts
 		Bodies(a_now);
 	}
 
-	void News(RE::Actor*)
+	void News(RE::Actor* a_guard)
 	{
 		if (Config::Get().announcements) {
-			Util::Ask(CrimeNews(), { "Close" }, [](int) {}, "Crime notices");
+			auto* hold = a_guard ? a_guard->GetCrimeFaction() : nullptr;
+			Util::Ask(CrimeNews(hold ? hold->GetFormID() : Law::Get().hold), { "Close" }, [](int) {}, "Crime notices");
 		}
 	}
 

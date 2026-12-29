@@ -42,7 +42,7 @@ Built on top of Hush Money; each part can be switched off under `[Law]` in `Hush
 - **Sentences**: serve or work (smaller skill loss, a cellmate's tip), longer for murder, repeat offences and for Dark Elves, High Elves and Argonians in Windhelm, shorter for a Thane. The Guild's rescue costs a Delvin or Vex job. Solitude takes extra gold.
 - **Wrongful accusations**: a dropped scrap, witnesses, and a culprit carrying the goods.
 - **Prices**: your own price for each crime in each hold (the menu's Prices page). Jarls cost four times as much, guards and the well-dressed twice, beggars and the poor half; each killing after the first in a hold adds a quarter, up to double. Breaking out of jail costs 500 unless you change it. Small bounties fade by the day.
-- **Ledger**: ask any guard "What do you have on me?", or open the menu's Crime ledger page.
+- **Ledger** (and crime notices) show only the hold you're in. Ask any guard "What do you have on me?", or open the menu's Crime ledger page.
 - **Talos**: praying at a shrine can get you arrested by the Thalmor. While the Empire holds a city during the war, anyone there may turn you in; otherwise only if a Thalmor sees. Heimskr is let go once the war ends.
 - **Notices**: guards, wanted posters near guards and innkeepers, and a Missives board.
 - **Bounties**: three thieves are always wanted; assault and murder bounties come up now and then, each with a cooldown. Alive (walk them in) or a head in a sack. Each is a journal quest with a marker, and Missives boards get them as notices to take. **Hunters** come after you for serious crimes.
