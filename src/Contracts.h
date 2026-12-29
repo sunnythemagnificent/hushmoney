@@ -1,12 +1,14 @@
 // Crime and law layer on Hush Money. GPL-3.0 (LICENSE.txt).
 // Announcements, bounties on other criminals, wrongful accusations and their culprits, and bodies.
 #pragma once
+#include "State.h"
 
 namespace Contracts
 {
 	inline constexpr std::int32_t kThiefPay = 500, kAssaultPay = 650, kMurderPay = 800;
 
 	void OnDataLoaded();
+	void Disband(const Law::Contract& a_contract, bool a_all);  // send a target's friends away
 	void Update(float a_now);
 	void News(RE::Actor* a_guard);      // "Any news?"
 	void Bounties(RE::Actor* a_guard);  // "Any bounties going?"

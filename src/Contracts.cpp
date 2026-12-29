@@ -4,6 +4,7 @@
 #include "EspIds.h"
 #include "Justice.h"
 #include "Law.h"
+#include "Names.h"
 #include "Notices.h"
 #include "Util.h"
 
@@ -17,8 +18,6 @@ namespace Contracts
 		RE::TESBoundObject* g_bundle = nullptr;
 		float               g_health = 0.0f;
 		std::unordered_set<RE::FormID> g_asked;  // yield offered, or witness already questioned
-
-		const char* kNames[] = { "Tyrus", "Brenna", "Hakon", "Mirela", "Skarn", "Dro'vash", "Ulfa", "Caius", "Ysra", "Gorm" };
 
 		bool Open(const Law::Contract& c) { return c.done == 0 || c.done == 3; }  // 3: the sack is on the body
 
@@ -60,47 +59,74 @@ namespace Contracts
 			return camps.empty() ? nullptr : camps[Util::Roll(0, static_cast<int>(camps.size()) - 1)];
 		}
 
-		RE::Actor* Spawn(const std::string& a_name, const RE::BGSLocation* a_where)
+		// the game's bandits: one of the right race and sex for the name when there is one
+		RE::TESNPC* Bandit(const Names::Who& a_who)
 		{
-			auto* player = RE::PlayerCharacter::GetSingleton();
-			auto* marker = a_where ? a_where->worldLocMarker.get().get() : nullptr;
-			if (!marker) {
-				return nullptr;
-			}
-			RE::TESNPC* base = nullptr;
+			std::vector<RE::TESNPC*> all, sex, exact;
 			for (auto* npc : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::TESNPC>()) {
 				const char* n = npc ? npc->GetName() : nullptr;
-				if (n && !npc->IsUnique() && !npc->IsEssential() && std::string_view(n) == "Bandit") {
-					base = npc;
-					break;
+				if (!n || npc->IsUnique() || npc->IsEssential() || std::string_view(n) != "Bandit") {
+					continue;
+				}
+				all.push_back(npc);
+				const bool female = npc->GetSex() == RE::SEX::kFemale;
+				if (a_who.race && female == a_who.female) {
+					sex.push_back(npc);
+					if (npc->GetRace() && npc->GetRace()->GetFormID() == a_who.race) {
+						exact.push_back(npc);
+					}
 				}
 			}
-			if (!base) {
-				return nullptr;
-			}
-			auto  ref = player->PlaceObjectAtMe(base, true);
+			const auto& from = !exact.empty() ? exact : !sex.empty() ? sex : all;
+			return from.empty() ? nullptr : from[Util::Roll(0, static_cast<int>(from.size()) - 1)];
+		}
+
+		// somebody at a hideout; a_spread: how far from its marker
+		RE::Actor* Place(RE::TESNPC* a_base, RE::TESObjectREFR* a_marker, int a_spread)
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			auto  ref = a_base ? player->PlaceObjectAtMe(a_base, true) : nullptr;
 			auto* a = ref ? ref->As<RE::Actor>() : nullptr;
 			if (a) {
 				// the game's own script move: ours could leave them standing where they appeared, next to you
 				Util::Papyrus(a, "MoveTo",
-					RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(marker), 0.0f, 0.0f, 0.0f, true));
+					RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(a_marker), static_cast<float>(Util::Roll(-a_spread, a_spread)),
+						static_cast<float>(Util::Roll(-a_spread, a_spread)), 0.0f, true));
+			}
+			return a;
+		}
+
+		RE::Actor* Spawn(const std::string& a_name, const RE::BGSLocation* a_where)
+		{
+			auto* marker = a_where ? a_where->worldLocMarker.get().get() : nullptr;
+			if (!marker) {
+				return nullptr;
+			}
+			auto* a = Place(Bandit(Names::Of(a_name)), marker, 0);
+			if (a) {
 				a->SetDisplayName(a_name.c_str(), true);
 				g_placed.push_back({ a->GetFormID(), marker->GetFormID() });
 			}
 			return a;
 		}
 
-		std::string Name(const char* a_title)
+		// their friends: a few for a thief, a whole band for a killer
+		std::vector<RE::FormID> Gang(int a_sort, const RE::BGSLocation* a_where)
 		{
-			return fmt::format("{} the {}", kNames[Util::Roll(0, static_cast<int>(std::size(kNames)) - 1)], a_title);
+			std::vector<RE::FormID> out;
+			auto*                   marker = a_where ? a_where->worldLocMarker.get().get() : nullptr;
+			const int size = a_sort == Names::kThief ? Util::Roll(1, 3) : a_sort == Names::kBrawler ? Util::Roll(2, 4) : Util::Roll(5, 7);
+			for (int i = 0; marker && i < size; ++i) {
+				if (auto* a = Place(Bandit({}), marker, 250)) {
+					out.push_back(a->GetFormID());
+				}
+			}
+			return out;
 		}
 
-		enum Sort : int
-		{
-			kThief,
-			kBrawler,  // assault
-			kKiller
-		};
+		using Names::kThief;
+		using Names::kBrawler;
+		using Names::kKiller;
 
 		std::int32_t Pay(int a_sort) { return a_sort == kThief ? kThiefPay : a_sort == kBrawler ? kAssaultPay : kMurderPay; }
 
@@ -110,7 +136,7 @@ namespace Contracts
 			auto&      s = Law::Get();
 			const auto now = Util::Days();
 			for (int tries = 0; s.thieves.size() < 3 && tries < 20; ++tries) {
-				auto name = Name("Thief");
+				auto name = Names::Make(kThief);
 				if (std::find(s.thieves.begin(), s.thieves.end(), name) == s.thieves.end()) {
 					s.thieves.push_back(std::move(name));
 				}
@@ -134,7 +160,7 @@ namespace Contracts
 			}
 			const int sort = ready[Util::Roll(0, static_cast<int>(ready.size()) - 1)];
 			s.violent = static_cast<std::uint32_t>(sort);
-			s.violentName = Name(sort == kBrawler ? "Brawler" : "Murderer");
+			s.violentName = Names::Make(sort);
 			s.violentUntil = now + 2.0f;
 			(sort == kBrawler ? s.nextAssault : s.nextMurder) =
 				now + static_cast<float>(sort == kBrawler ? Config::Get().assaultCooldown : Config::Get().murderCooldown);
@@ -145,7 +171,10 @@ namespace Contracts
 		{
 			const int slot = Notices::FreeSlot();
 			auto*     where = slot ? Hideout() : nullptr;
-			auto*     target = where ? Spawn(a_name, where) : nullptr;
+			// "of Riften": the hold that wants them
+			const std::string hold = Law::HoldName(a_hold);
+			const auto        full = hold == "the hold" ? a_name : fmt::format("{} of {}", a_name, hold);
+			auto*             target = where ? Spawn(full, where) : nullptr;
 			spdlog::info("Bounty asked for: slot {}, hideout {}, target {}", slot, where ? where->GetName() : "none", target != nullptr);
 			if (!target) {
 				return false;
@@ -155,14 +184,15 @@ namespace Contracts
 			c.hold = a_hold;
 			c.alive = a_sort == kKiller ? 0 : 1;
 			c.reward = Pay(a_sort);
-			c.title = a_name;
+			c.title = full;
+			c.gang = Gang(a_sort, where);
 			c.slot = static_cast<std::uint32_t>(slot);
 			c.done = a_posted ? 4 : 0;
 			c.posted = Util::Days();
 			Notices::Start(c, target, where);
 			Law::Get().contracts.push_back(c);
 			if (!a_posted) {
-				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.", a_name, where->GetName()));
+				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}. They have company.", full, where->GetName()));
 			}
 			return true;
 		}
@@ -208,7 +238,7 @@ namespace Contracts
 				return;
 			}
 			const auto* where = Hideout();
-			auto*       culprit = Spawn(Name("Stranger"), where);
+			auto*       culprit = Spawn(Names::Make(Names::kStranger), where);
 			if (!culprit) {
 				return;
 			}
@@ -492,8 +522,10 @@ namespace Contracts
 			std::vector<std::string> rows;
 			const auto               add = [&](RE::FormID a_posted, int a_sort, const std::string& a_name) {
 				choices.push_back({ a_posted, a_sort, a_name });
-				rows.push_back(a_sort == kKiller ? fmt::format("{}, dead or alive ({} gold)", a_name, Pay(a_sort)) :
-				                                   fmt::format("{}, wanted alive ({} gold, half if dead)", a_name, Pay(a_sort)));
+				const std::string hold = Law::HoldName(a_hold);
+				const auto        shown = a_posted || hold == "the hold" ? a_name : fmt::format("{} of {}", a_name, hold);
+				rows.push_back(a_sort == kKiller ? fmt::format("{}, dead or alive ({} gold)", shown, Pay(a_sort)) :
+				                                   fmt::format("{}, wanted alive ({} gold, half if dead)", shown, Pay(a_sort)));
 			};
 			int thieves = 0;
 			for (const auto& c : law.contracts) {
@@ -837,6 +869,7 @@ namespace Contracts
 			player->AddObjectToContainer(gold, nullptr, pay, nullptr);
 			Util::Notify(fmt::format("{} gold for {}.", pay, c.title));
 			Notices::Finish(c, true);
+			Disband(c, false);
 			return true;
 		});
 	}
@@ -874,6 +907,18 @@ namespace Contracts
 					location && location->GetName() && *location->GetName() ? location->GetName() : "a camp out in the wilds"));
 			}
 			return;
+		}
+	}
+
+	// the bounty's over: their friends go (a_all: even ones standing in front of you)
+	void Disband(const Law::Contract& c, bool a_all)
+	{
+		for (const auto id : c.gang) {
+			auto* a = Util::ActorByID(id);
+			if (a && !a->IsDead() && (a_all || !a->Is3DLoaded())) {
+				a->Disable();
+				a->SetDelete(true);
+			}
 		}
 	}
 }

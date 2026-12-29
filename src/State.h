@@ -87,6 +87,7 @@ namespace Law
 		RE::FormID    place = 0;    // where they were last seen
 		float         posted = 0.0f;
 		std::uint32_t shown = 0;    // the objective last put in the journal
+		std::vector<RE::FormID> gang;  // who is with them
 	};
 
 	struct Body  // a killing nobody saw

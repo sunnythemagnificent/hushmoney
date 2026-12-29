@@ -118,6 +118,7 @@ namespace Notices
 			if (auto* q = Quest(c)) {
 				q->Stop();
 			}
+			Contracts::Disband(c, true);
 		}
 
 		void Pin(Law::Contract& c, RE::TESObjectREFR* a_board)

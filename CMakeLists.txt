@@ -17,7 +17,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
     USE_ADDRESS_LIBRARY
     SOURCES src/main.cpp src/Config.cpp src/Hush.cpp src/Menu.cpp src/Fines.cpp
             src/Util.cpp src/Law.cpp src/Justice.cpp src/Contracts.cpp src/Watch.cpp src/Posters.cpp src/Notices.cpp
-            src/Courier.cpp src/Plant.cpp src/Talk.cpp src/Marks.cpp src/Rates.cpp)
+            src/Courier.cpp src/Plant.cpp src/Talk.cpp src/Marks.cpp src/Rates.cpp src/Names.cpp)
 
 target_include_directories(${PROJECT_NAME} PRIVATE src extern/SKSEMenuFramework)
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)
