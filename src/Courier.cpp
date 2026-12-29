@@ -156,6 +156,12 @@ namespace Courier
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			auto* marker = c.marker ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.marker) : nullptr;
+			if (!marker) {  // the scene's marker is gone: they start from the hold's town
+				if (const auto* road = RoadFrom(c.hold)) {
+					const auto stops = Stops(*road);
+					marker = stops.empty() ? nullptr : stops.front();
+				}
+			}
 			auto* base = marker ? Base() : nullptr;
 			auto  ref = base ? player->PlaceObjectAtMe(base, true) : nullptr;
 			auto* a = ref ? ref->As<RE::Actor>() : nullptr;
@@ -319,6 +325,10 @@ namespace Courier
 			}
 			if (c.stage == Law::Stage::kClosed || c.stage == Law::Stage::kCold) {
 				Drop(c);
+				continue;
+			}
+			if (!RoadFrom(c.hold)) {
+				c.courierState = kDone;  // not one of the nine holds: nobody to warn
 				continue;
 			}
 			if (c.courierState == kNotSent) {

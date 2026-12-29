@@ -20,6 +20,7 @@ namespace Justice
 		constexpr std::uint32_t kLabor = 1, kLengthSet = 2;  // bits of State::laboring (saved)
 
 		std::int32_t g_lastSentence = 0;
+		bool         g_choosing = false;   // the arrest question is up (a guard can ask to jail you again meanwhile)
 		bool         g_stretched = false;  // skill progress has been noted for this sentence
 		bool         g_grave = false;      // murder, or one offence too many
 		float        g_xp[kSkills] = {};   // skill progress going in
@@ -153,10 +154,15 @@ namespace Justice
 				const bool               guild = a_faction->GetFormID() == kRift && Util::PlayerIn(kThievesGuild);
 				const int                owed = ViolentAndNot(a_faction);
 				const int                fee = (std::max)(250, owed / 2);
+				if (g_choosing) {
+					return;  // one arrest, one answer
+				}
+				g_choosing = true;
 				if (guild) {
 					choices.push_back("Let the Guild get you out (they'll want a job for it)");
 				}
 				Util::Ask("The guard reaches for the irons.", choices, [=](int i) {
+					g_choosing = false;
 					auto* player = RE::PlayerCharacter::GetSingleton();
 					if (i == 2 && guild) {
 						// a job owed; only if there's none left to add, gold
@@ -407,6 +413,7 @@ namespace Justice
 
 	void OnLoaded()
 	{
+		g_choosing = false;
 		g_lastSentence = 0;
 		g_stretched = false;
 		g_grave = false;
