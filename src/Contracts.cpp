@@ -22,6 +22,31 @@ namespace Contracts
 
 		bool Open(const Law::Contract& c) { return c.done == 0 || c.done == 3; }  // 3: the sack is on the body
 
+		// targets just sent to their hideouts, to note in the log where they ended up
+		struct Placed
+		{
+			RE::FormID actor, marker;
+			int        waited = 0;
+		};
+		std::vector<Placed> g_placed;
+
+		void CheckPlaced()
+		{
+			std::erase_if(g_placed, [](Placed& p) {
+				if (++p.waited < 5) {
+					return false;
+				}
+				auto* a = Util::ActorByID(p.actor);
+				auto* m = RE::TESForm::LookupByID<RE::TESObjectREFR>(p.marker);
+				if (a && m) {
+					const bool same = a->GetWorldspace() == m->GetWorldspace();
+					spdlog::info("Target {:08X}: {} hideout marker, {:.0f} units off", p.actor, same ? "same world as" : "NOT in the world of",
+						a->GetPosition().GetDistance(m->GetPosition()));
+				}
+				return true;
+			});
+		}
+
 		// somewhere for a criminal to hide: a bandit camp
 		RE::BGSLocation* Hideout()
 		{
@@ -56,8 +81,11 @@ namespace Contracts
 			auto  ref = player->PlaceObjectAtMe(base, true);
 			auto* a = ref ? ref->As<RE::Actor>() : nullptr;
 			if (a) {
-				a->MoveTo(marker);
+				// the game's own script move: ours could leave them standing where they appeared, next to you
+				Util::Papyrus(a, "MoveTo",
+					RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(marker), 0.0f, 0.0f, 0.0f, true));
 				a->SetDisplayName(a_name.c_str(), true);
+				g_placed.push_back({ a->GetFormID(), marker->GetFormID() });
 			}
 			return a;
 		}
@@ -485,20 +513,57 @@ namespace Contracts
 		g_noHead = dh->LookupForm<RE::TESObjectARMO>(EspIds::kNoHead, EspIds::kPlugin);
 		g_scrap = dh->LookupForm<RE::TESObjectMISC>(EspIds::kScrap, EspIds::kPlugin);
 		g_bundle = dh->LookupForm<RE::TESObjectMISC>(EspIds::kBundle, EspIds::kPlugin);
-		// the sack borrows the model of a sack already in the game
+		// the sack borrows the model of a sack already in the game: one you can carry if there is one (those show in
+		// the inventory), a container's if not
 		if (auto* misc = g_sack ? g_sack->As<RE::TESObjectMISC>() : nullptr) {
-			for (auto* c : dh->GetFormArray<RE::TESObjectCONT>()) {
-				const char* model = c ? c->GetModel() : nullptr;
-				std::string lower = model ? model : "";
-				std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-				if (lower.find("sack") != std::string::npos) {
-					misc->SetModel(model);
-					if (auto* bundle = g_bundle ? g_bundle->As<RE::TESObjectMISC>() : nullptr) {
-						bundle->SetModel(model);
-					}
-					spdlog::info("Proof sack uses {}", model);
-					break;
+			const auto lower = [](const char* a_text) {
+				std::string out = a_text ? a_text : "";
+				std::transform(out.begin(), out.end(), out.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+				return out;
+			};
+			RE::TESBoundObject* source = nullptr;
+			const char*         model = nullptr;
+			int                 best = 0;
+			const auto          consider = [&](RE::TESBoundObject* a_form, const char* a_model, int a_rank) {
+				const auto path = lower(a_model);
+				if (a_form == g_sack || a_form == g_bundle || a_form == g_scrap || path.find("sack") == std::string::npos) {
+					return;
 				}
+				const int rank = a_rank + (path.find("flour") != std::string::npos ? 1 : 0);
+				if (rank > best) {
+					best = rank;
+					source = a_form;
+					model = a_model;
+				}
+			};
+			for (auto* f : dh->GetFormArray<RE::TESObjectMISC>()) {
+				if (f) {
+					consider(f, f->GetModel(), 4);
+				}
+			}
+			for (auto* f : dh->GetFormArray<RE::IngredientItem>()) {
+				if (f) {
+					consider(f, f->GetModel(), 4);
+				}
+			}
+			for (auto* f : dh->GetFormArray<RE::AlchemyItem>()) {
+				if (f) {
+					consider(f, f->GetModel(), 4);
+				}
+			}
+			for (auto* f : dh->GetFormArray<RE::TESObjectCONT>()) {
+				if (f) {
+					consider(f, f->GetModel(), 1);
+				}
+			}
+			if (source) {
+				misc->SetModel(model);
+				misc->boundData = source->boundData;
+				if (auto* bundle = g_bundle ? g_bundle->As<RE::TESObjectMISC>() : nullptr) {
+					bundle->SetModel(model);
+					bundle->boundData = source->boundData;
+				}
+				spdlog::info("Proof sack uses {} (from {:08X})", model, source->GetFormID());
 			}
 		}
 		static DeathSink death;
@@ -513,6 +578,7 @@ namespace Contracts
 		if (Config::Get().bounties) {
 			Targets();
 		}
+		CheckPlaced();
 		Scrap();
 		GiveUp();
 		Culprits();
