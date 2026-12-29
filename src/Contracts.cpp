@@ -591,6 +591,9 @@ namespace Contracts
 				} else {
 					line = fmt::format("{}A witness has reported the {}, and the guards are investigating.", lead, Law::Headline(c));
 				}
+				if (c.serial) {
+					line += " A serial killer is at work.";
+				}
 				// (two killings in one place read the same: once is enough)
 				if (std::find(lines.begin(), lines.end(), line) == lines.end()) {
 					lines.push_back(std::move(line));

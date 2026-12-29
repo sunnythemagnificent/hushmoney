@@ -63,6 +63,7 @@ namespace Law
 		float         courierDue = 0.0f;
 		std::uint32_t courierLeg = 0;  // the next stop on their road
 		std::uint32_t victims = 1;     // killings in one spree are one case
+		std::uint32_t serial = 0;      // killed on two earlier occasions in this hold
 	};
 
 	struct Framed  // someone you blamed, sitting in jail
@@ -164,6 +165,7 @@ namespace Law
 		std::vector<Plant>    plants;
 		std::vector<Grudge>   grudges;
 		std::vector<std::pair<RE::FormID, std::uint32_t>> murders;  // per hold
+		std::vector<std::pair<RE::FormID, std::uint32_t>> sprees;  // separate occasions of murder, per hold
 		float                 faded = 0.0f;  // the day small bounties last wore down
 		std::vector<std::string> thieves;    // wanted thieves you can take on
 		std::string           violentName;   // someone worse, now and then

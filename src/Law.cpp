@@ -670,8 +670,9 @@ namespace Law
 				io(s.faded);
 				List(io, s.thieves, [&](std::string& n) { io(n); });
 				for (auto& c : s.cases) {
-					io(c.victims);
+					io(c.victims); io(c.serial);
 				}
+				List(io, s.sprees, [&](std::pair<RE::FormID, std::uint32_t>& m) { io.Form(m.first); io(m.second); });
 				for (auto& c : s.contracts) {
 					List(io, c.gang, [&](RE::FormID& f) { io.Form(f); });
 				}
@@ -880,7 +881,9 @@ namespace Law
 	{
 		static const char* words[] = { "theft", "pickpocketing", "break-in", "assault", "murder", "grave robbing" };
 		const char* word = words[(std::min)(static_cast<std::uint32_t>(c.kind), 5u)];
-		if (c.kind == Kind::kMurder && c.victims > 1) {
+		if (c.kind == Kind::kMurder && c.serial) {
+			word = "serial killing";
+		} else if (c.kind == Kind::kMurder && c.victims > 1) {
 			word = c.victims == 2 ? "double murder" : "mass murder";
 		}
 		return fmt::format("{} at {}", word, c.place);
@@ -963,6 +966,16 @@ namespace Law
 		if (auto* xmarker = RE::TESForm::LookupByID<RE::TESBoundObject>(0x3B)) {
 			if (auto ref = player->PlaceObjectAtMe(xmarker, true)) {
 				c.marker = ref->GetFormID();
+			}
+		}
+		// killing again and again, on separate occasions, is another thing altogether
+		if (c.kind == Kind::kMurder) {
+			auto& list = g_state.sprees;
+			auto  it = std::find_if(list.begin(), list.end(), [&](const auto& x) { return x.first == c.hold; });
+			if (it == list.end()) {
+				list.push_back({ c.hold, 1 });
+			} else if (++it->second >= 3) {
+				c.serial = 1;
 			}
 		}
 		g_state.cases.push_back(c);
