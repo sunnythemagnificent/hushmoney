@@ -61,6 +61,7 @@ namespace Law
 		RE::FormID    courier = 0;      // a murder's dispatch rider
 		std::uint32_t courierState = 0;
 		float         courierDue = 0.0f;
+		std::uint32_t courierLeg = 0;  // the next stop on their road
 	};
 
 	struct Framed  // someone you blamed, sitting in jail

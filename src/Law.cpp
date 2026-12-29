@@ -607,7 +607,7 @@ namespace Law
 			}
 			if (io.version >= 5) {
 				for (auto& c : s.cases) {
-					io.Form(c.courier); io(c.courierState); io(c.courierDue);
+					io.Form(c.courier); io(c.courierState); io(c.courierDue); io(c.courierLeg);
 				}
 			}
 			if (io.version >= 4) {
