@@ -27,21 +27,9 @@ namespace Notices
 			return c.slot >= 1 && c.slot <= EspIds::kBountySlots ? g_books[(c.slot - 1) * 2 + (c.alive ? 0 : 1)] : nullptr;
 		}
 
-		// a Papyrus native with no C++ counterpart, on a form or an alias
-		void Call(RE::VMTypeID a_type, const void* a_object, const char* a_script, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
-		{
-			auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-			auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
-			if (policy && a_object) {
-				const auto handle = policy->GetHandleForObject(a_type, a_object);
-				RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
-				vm->DispatchMethodCall(handle, a_script, a_fn, a_args, cb);
-			}
-		}
-
 		void OnQuest(RE::TESQuest* q, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
 		{
-			Call(static_cast<RE::VMTypeID>(RE::TESQuest::FORMTYPE), q, "Quest", a_fn, a_args);
+			Util::Method(static_cast<RE::VMTypeID>(RE::TESQuest::FORMTYPE), q, "Quest", a_fn, a_args);
 		}
 
 		void Objective(RE::TESQuest* q, int a_index, bool a_done)
@@ -145,7 +133,7 @@ namespace Notices
 			c.note = note->GetFormID();
 			c.board = a_board->GetFormID();
 			q->ForceRefIntoAlias(1, note.get());
-			Call(static_cast<RE::VMTypeID>(RE::TESObjectREFR::FORMTYPE), a_board, "ObjectReference", "AddItem",
+			Util::Method(static_cast<RE::VMTypeID>(RE::TESObjectREFR::FORMTYPE), a_board, "ObjectReference", "AddItem",
 				RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(note.get()), std::int32_t{ 1 }, true));
 		}
 
@@ -228,13 +216,12 @@ namespace Notices
 		q->ForceRefIntoAlias(0, a_target);
 		for (auto* alias : q->aliases) {
 			if (alias && alias->aliasID == 2 && a_where) {
-				Call(alias->GetVMTypeID(), alias, "LocationAlias", "ForceLocationTo", RE::MakeFunctionArguments(static_cast<RE::BGSLocation*>(a_where)));
+				Util::Method(alias->GetVMTypeID(), alias, "LocationAlias", "ForceLocationTo", RE::MakeFunctionArguments(static_cast<RE::BGSLocation*>(a_where)));
 			}
 		}
 		Text(c);
-		if (!result) {
-			spdlog::warn("Bounty quest {} did not start", c.slot);
-		}
+		spdlog::info("Bounty quest {} for {}: started {}, running {}, {} objective(s)", c.slot, c.title, result, q->IsRunning(),
+			std::distance(q->objectives.begin(), q->objectives.end()));
 	}
 
 	void Finish(const Law::Contract& c, bool a_paid)

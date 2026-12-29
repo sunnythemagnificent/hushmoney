@@ -74,6 +74,7 @@ namespace Contracts
 			auto*     where = slot ? Hideout() : nullptr;
 			const auto name = Name(a_alive ? "Thief" : "Murderer");
 			auto*      target = where ? Spawn(name, where) : nullptr;
+			spdlog::info("Bounty asked for: slot {}, hideout {}, target {}", slot, where ? where->GetName() : "none", target != nullptr);
 			if (!target) {
 				return false;
 			}
@@ -301,10 +302,31 @@ namespace Contracts
 		{
 			auto& s = Law::Get();
 			std::erase_if(s.bodies, [a_now](const Law::Body& b) {
-				if (a_now < b.found) {
+				auto* a = Util::ActorByID(b.actor);
+				// anyone who comes upon it raises the alarm; otherwise it turns up after half a day
+				bool found = a_now >= b.found;
+				if (!found && a && a->Is3DLoaded()) {
+					for (auto* other : Util::Nearby(4000.0f)) {
+						bool picked = false;
+						const float reach = Util::IsGuard(other) ? 1500.0f : 700.0f;
+						if (other != a && Util::IsPerson(other) && !other->IsPlayerTeammate() &&
+							other->GetPosition().GetDistance(a->GetPosition()) < reach && other->HasLineOfSight(a, picked)) {
+							spdlog::info("{} came upon the body of {}", Util::NameOf(other), Util::NameOf(a));
+							found = true;
+							break;
+						}
+					}
+				}
+				if (!found) {
 					return false;
 				}
-				auto* a = Util::ActorByID(b.actor);
+				// seen being done: the law already has it
+				auto* hold = RE::TESForm::LookupByID<RE::TESFaction>(b.hold);
+				const auto& s2 = Law::Get();
+				if ((hold && RE::PlayerCharacter::GetSingleton()->GetViolentCrimeGoldValue(hold) > 0) ||
+					std::any_of(s2.pending.begin(), s2.pending.end(), [](const Law::Pending& p) { return p.kind == Law::Kind::kMurder; })) {
+					return true;
+				}
 				// moved well away, or gone: the victim is just missing
 				if (!a || a->IsDisabled() || a->GetPosition().GetDistance({ b.x, b.y, b.z }) > 1200.0f) {
 					return true;
@@ -346,14 +368,11 @@ namespace Contracts
 					auto* player = RE::PlayerCharacter::GetSingleton();
 					auto* hold = a ? a->GetCrimeFaction() : nullptr;
 					// townsfolk only; a killing someone saw is the game's (and the witness system's) business
-					if (!hold || !Util::IsPerson(a) || a->IsHostileToActor(player) || !Config::Get().investigations) {
+					// (the dying are always hostile by now: judge them by their nature instead)
+					const bool killer = a && a->AsActorValueOwner()->GetActorValue(RE::ActorValue::kAggression) >= 2.0f;
+					spdlog::info("Killed {}: townsfolk {}, person {}", Util::NameOf(a), hold != nullptr, a && Util::IsPerson(a));
+					if (!hold || !Util::IsPerson(a) || killer || !Config::Get().investigations) {
 						return;
-					}
-					for (auto* other : Util::Nearby(2000.0f)) {
-						bool seen = false;
-						if (other != a && Util::IsPerson(other) && !other->IsPlayerTeammate() && other->HasLineOfSight(player, seen)) {
-							return;
-						}
 					}
 					const auto p = a->GetPosition();
 					Law::Body body{ id, hold->GetFormID(), p.x, p.y, p.z, Util::Days() + 0.5f, Law::PlaceName() };

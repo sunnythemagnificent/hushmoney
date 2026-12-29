@@ -26,13 +26,7 @@ namespace Posters
 
 		void Ref(RE::TESObjectREFR* a_ref, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
 		{
-			auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-			auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
-			if (policy) {
-				const auto handle = policy->GetHandleForObject(static_cast<RE::VMTypeID>(RE::TESObjectREFR::FORMTYPE), a_ref);
-				RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
-				vm->DispatchMethodCall(handle, "ObjectReference", a_fn, a_args, cb);
-			}
+			Util::Method(static_cast<RE::VMTypeID>(RE::TESObjectREFR::FORMTYPE), a_ref, "ObjectReference", a_fn, a_args);
 		}
 
 		// the nearest upright wall around someone: where on it, and which way it faces

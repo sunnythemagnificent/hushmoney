@@ -31,7 +31,9 @@ namespace Law
 		constexpr RE::FormID kThievesGuild = 0x00029DA9, kCollege = 0x0001F258, kVampire = 0x000A82BB;
 		constexpr RE::FormID kThaneQuest = 0x00087E24;  // FavorJarlsMakeFriends
 
-		constexpr float kQuestionRange = 500.0f;
+		constexpr float kQuestionRange = 600.0f;
+		constexpr float kNoticeRange = 2500.0f;   // a guard this close comes over
+		constexpr float kSoon = 0.004f;           // game days after the report (seconds of play)
 		constexpr float kSceneRange = 4000.0f;
 		constexpr float kWanted = 100.0f;
 
@@ -40,6 +42,7 @@ namespace Law
 		bool  g_asking = false;
 		float g_askingSince = 0.0f;
 		float g_lastDay = -1.0f;
+		float g_approach = 0.0f;  // the day a guard was last sent your way
 
 		struct HoldInfo
 		{
@@ -412,7 +415,7 @@ namespace Law
 				player->IsInCombat() || player->IsSneaking()) {
 				return;
 			}
-			auto* guard = Util::NearestGuard(player, kQuestionRange);
+			auto* guard = Util::NearestGuard(player, kNoticeRange);
 			auto* faction = guard ? guard->GetCrimeFaction() : nullptr;
 			if (!faction) {
 				return;
@@ -429,7 +432,7 @@ namespace Law
 					}
 					continue;
 				}
-				if (!Open(c) || c.accused || a_now < c.nextQuestion || a_now - c.day < 0.04f) {
+				if (!Open(c) || c.accused || a_now < c.nextQuestion || a_now - c.day < kSoon) {
 					continue;
 				}
 				const bool local = c.hold == here;
@@ -445,6 +448,16 @@ namespace Law
 				if (clues == 0) {
 					continue;
 				}
+				if (guard->GetPosition().GetDistance(player->GetPosition()) > kQuestionRange) {
+					if (a_now - g_approach > 0.005f) {
+						g_approach = a_now;
+						Util::Papyrus(guard, "PathToReference",
+							RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(player), 0.5f));
+						spdlog::info("{} comes over about case {} ({} clue(s))", Util::NameOf(guard), c.id, clues);
+					}
+					break;
+				}
+				spdlog::info("{} questions you about case {} ({} clue(s))", Util::NameOf(guard), c.id, clues);
 				c.nextQuestion = a_now + 0.5f;
 				if (clues > 1) {
 					c.stage = Stage::kSuspect;
@@ -945,6 +958,7 @@ namespace Law
 		g_asking = false;
 		g_tick = 0.0f;
 		g_lastDay = -1.0f;
+		g_approach = 0.0f;
 		Watch::Revert();
 	}
 }

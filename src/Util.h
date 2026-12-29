@@ -8,6 +8,8 @@ namespace Util
 	// a message box with buttons; a_then gets the button's index, later, on the main thread
 	void Ask(const std::string& a_text, const std::vector<std::string>& a_buttons, std::function<void(int)> a_then);
 	// a Papyrus method on an actor (the game's own functions that have no C++ counterpart)
+	// a Papyrus method on any form or alias, binding its base script first if it has none
+	void Method(RE::VMTypeID a_type, const void* a_object, const char* a_class, const char* a_fn, RE::BSScript::IFunctionArguments* a_args);
 	void Papyrus(RE::Actor* a_actor, const char* a_fn, RE::BSScript::IFunctionArguments* a_args);
 	// an int variable or property of a script on a form (0 when there's none)
 	int ScriptInt(RE::TESForm* a_form, const char* a_script, const char* a_name);

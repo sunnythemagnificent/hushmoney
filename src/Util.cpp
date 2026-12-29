@@ -47,16 +47,32 @@ namespace Util
 		RE::MessageBoxMenu::Create(body, callback, 0, 10, 0, buttons);
 	}
 
-	void Papyrus(RE::Actor* a_actor, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
+	void Method(RE::VMTypeID a_type, const void* a_object, const char* a_class, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
 	{
 		auto* vm = VM();
 		auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
-		if (!policy || !a_actor) {
+		if (!policy || !a_object) {
 			return;
 		}
-		const auto handle = policy->GetHandleForObject(static_cast<RE::VMTypeID>(RE::Actor::FORMTYPE), a_actor);
+		const auto handle = policy->GetHandleForObject(a_type, a_object);
+		// most forms have no script on them, and a call on those goes nowhere: give them the base one
+		RE::BSTSmartPointer<RE::BSScript::Object> object;
+		if (!vm->FindBoundObject(handle, a_class, object) || !object) {
+			if (vm->CreateObject(a_class, object) && object) {
+				if (auto* bind = vm->GetObjectBindPolicy()) {
+					bind->BindObject(object, handle);
+				}
+			}
+		}
 		RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
-		vm->DispatchMethodCall(handle, "Actor", a_fn, a_args, cb);
+		if (!object || !vm->DispatchMethodCall(object, a_fn, a_args, cb)) {
+			spdlog::warn("Script call {}.{} did not go through", a_class, a_fn);
+		}
+	}
+
+	void Papyrus(RE::Actor* a_actor, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
+	{
+		Method(static_cast<RE::VMTypeID>(RE::Actor::FORMTYPE), a_actor, "Actor", a_fn, a_args);
 	}
 
 	int ScriptInt(RE::TESForm* a_form, const char* a_script, const char* a_name)
