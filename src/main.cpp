@@ -14,11 +14,11 @@ namespace
 		if (!path) {
 			return;
 		}
-		*path /= "HushMoney.log";
+		*path /= "Sneakthief.log";
 		// each launch starts a fresh log: keep the last one, so a crash or a restart doesn't lose it
 		std::error_code ignored;
 		auto            previous = *path;
-		previous.replace_filename("HushMoney.previous.log");
+		previous.replace_filename("Sneakthief.previous.log");
 		std::filesystem::copy_file(*path, previous, std::filesystem::copy_options::overwrite_existing, ignored);
 		auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(path->string(), true);
 		auto log = std::make_shared<spdlog::logger>("global log", std::move(sink));

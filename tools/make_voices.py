@@ -3,7 +3,7 @@
 # Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 
 """Writes a silent voice file for every Hush Money line (tools/voice_lines.txt, from make_esp.py) in every people voice
-type of Skyrim.esm (tools/voicetypes.txt): Sound\\Voice\\HushMoney.esp\\<voice type>\\<line>.wav. A line with no voice
+type of Skyrim.esm (tools/voicetypes.txt): Sound\\Voice\\Sneakthief.esp\\<voice type>\\<line>.wav. A line with no voice
 file is skipped in a blink; a silent one as long as the line keeps its subtitle up long enough to read.
 
 Usage: python3 tools/make_voices.py <Data folder to write into>   (the CI's package does this)
@@ -25,7 +25,7 @@ def main():
         sys.exit(__doc__)
     types = [l.strip() for l in open(os.path.join(TOOLS, "voicetypes.txt")) if l.strip() and not l.startswith("#")]
     lines = [l.split() for l in open(os.path.join(TOOLS, "voice_lines.txt")) if l.strip()]
-    root = os.path.join(sys.argv[1], "Sound", "Voice", "HushMoney.esp")
+    root = os.path.join(sys.argv[1], "Sound", "Voice", "Sneakthief.esp")
     for t in types:
         os.makedirs(os.path.join(root, t), exist_ok=True)
         for name, secs in lines:

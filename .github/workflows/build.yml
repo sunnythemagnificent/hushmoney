@@ -149,9 +149,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path $p | Out-Null
           Copy-Item build/Release/HushMoney.dll "$out/Data/SKSE/Plugins/"
           Copy-Item HushMoney.ini "$out/Data/SKSE/Plugins/"
-          Copy-Item HushMoney.esp "$out/Data/"
+          Copy-Item Sneakthief.esp "$out/Data/"
           New-Item -ItemType Directory -Force -Path "$out/Data/SEQ" | Out-Null
-          Copy-Item SEQ/HushMoney.seq "$out/Data/SEQ/"
+          Copy-Item SEQ/Sneakthief.seq "$out/Data/SEQ/"
           # a silent voice file for every line in every people voice type, so the subtitles stay up
           python tools/make_voices.py "$out/Data"
           if ($LASTEXITCODE -ne 0) { exit 1 }

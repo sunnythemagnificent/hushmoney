@@ -1,7 +1,7 @@
 // Crime and law layer on Hush Money. GPL-3.0 (LICENSE.txt).
 //
 // While a guard's question is open they're in a faction of ours and a global says which of our lines apply. The player
-// is made to talk to them; the lines are ordinary dialogue topics in HushMoney.esp. Closing the conversation without an
+// is made to talk to them; the lines are ordinary dialogue topics in Sneakthief.esp. Closing the conversation without an
 // answer is walking away.
 #include "Talk.h"
 

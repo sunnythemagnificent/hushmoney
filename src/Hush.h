@@ -20,7 +20,7 @@ namespace Hush
 	};
 	struct Status
 	{
-		bool                    ready = false;  // HushMoney.esp found and a game loaded
+		bool                    ready = false;  // Sneakthief.esp found and a game loaded
 		std::vector<WitnessRow> witnesses;      // everyone waiting to be paid
 	};
 	Status Snapshot();
