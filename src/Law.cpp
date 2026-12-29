@@ -377,7 +377,7 @@ namespace Law
 			};
 			Talk::Question spoken;
 			spoken.bribe = bribe;
-			spoken.kind = static_cast<int>(c->kind);
+			spoken.kind = static_cast<int>(c.kind);
 			spoken.answer = answer;
 			spoken.suspects = Suspects;
 			spoken.named = [id](RE::FormID who) {
