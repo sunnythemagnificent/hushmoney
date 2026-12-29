@@ -182,7 +182,7 @@ namespace Menu
 			spdlog::info("SKSE Menu Framework not installed: settings are in HushMoney.ini");
 			return;
 		}
-		SKSEMenuFramework::SetSection("Hush Money");
+		SKSEMenuFramework::SetSection("Sneakthief");
 		SKSEMenuFramework::AddSectionItem("Witnesses", WitnessesPage);
 		SKSEMenuFramework::AddSectionItem("Settings", SettingsPage);
 		SKSEMenuFramework::AddSectionItem("Prices", PricesPage);

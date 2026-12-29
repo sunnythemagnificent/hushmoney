@@ -1278,7 +1278,7 @@ namespace Hush
 		g_ready = g_faction && g_price && g_glow && g_topicPay && g_topicBroke && g_gold && g_infoPay[0] && g_infoPay[1] &&
 		          g_infoReport[0] && g_infoReport[1] && g_topicBounty && g_guardBounty && g_infoBounty;
 		if (!g_ready) {
-			spdlog::critical("{} is missing or out of date: Hush Money does nothing (enable it in your load order)", EspIds::kPlugin);
+			spdlog::critical("{} is missing or out of date: Sneakthief does nothing (enable it in your load order)", EspIds::kPlugin);
 			return;
 		}
 		RE::ScriptEventSourceHolder::GetSingleton()->AddEventSink<RE::TESTopicInfoEvent>(TopicSink::Get());

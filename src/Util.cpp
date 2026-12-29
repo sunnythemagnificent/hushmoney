@@ -75,7 +75,7 @@ namespace Util
 			if (const auto lead = a_box.title + ": "; body.starts_with(lead)) {
 				body.remove_prefix(lead.size());
 			}
-			const auto screen = kit->Begin("Crime and Law", a_box.title.c_str());
+			const auto screen = kit->Begin("Sneakthief", a_box.title.c_str());
 			kit->AddText(screen, std::string(body).c_str());
 			if (a_box.buttons.size() > 1) {  // a single button is what Close already does
 				for (std::size_t i = 0; i < a_box.buttons.size(); ++i) {

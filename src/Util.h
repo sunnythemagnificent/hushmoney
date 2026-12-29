@@ -10,7 +10,7 @@ namespace Util
 	inline constexpr int kAskAgain = -1;  // it has to be answered
 	// a popup with choices; a_then gets the choice's index, later, on the main thread
 	void Ask(const std::string& a_text, const std::vector<std::string>& a_buttons, std::function<void(int)> a_then,
-		const std::string& a_title = "Crime and Law", int a_onClose = kLast);
+		const std::string& a_title = "Sneakthief", int a_onClose = kLast);
 	void DropPopups();  // a load: forget what was waiting
 	// a Papyrus method on an actor (the game's own functions that have no C++ counterpart)
 	// a Papyrus method on any form or alias, binding its base script first if it has none

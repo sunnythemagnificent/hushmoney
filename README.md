@@ -1,4 +1,6 @@
-# Hush Money
+# Sneakthief
+
+Built on Hush Money by evodube (GPL-3.0). The plugin files keep the HushMoney name so saved games carry over.
 
 A Skyrim Special Edition mod: when someone sees you commit a crime, they don't go to the guards straight away. You get a few seconds to catch up with them and pay them to forget what they saw. A second chance, a gold sink, and a little extra tension.
 
@@ -22,7 +24,7 @@ Works with SE 1.5.97, AE 1.6.x and 1.7.x (Steam and GOG) from one DLL. Changes n
 - **Pay your bounty to any guard:** with a bounty in their hold, any guard has "I'd like to pay my bounty. (92 gold)" (when you have the gold). It takes the gold and your stolen goods and you walk free.
 - **Pay and walk free:** paying your bounty to a guard takes the gold and your stolen goods and lets you go where you stand, with no trip to the jail (like No Crime Teleport; switch it off in the settings). Choosing jail, or not being able to pay, still sends you there.
 - **Saved games** keep waiting witnesses waiting, with the seconds they had left.
-- **SKSE Menu Framework** > Hush Money:
+- **SKSE Menu Framework** > Sneakthief:
   - **Witnesses**: everyone waiting to be paid right now, what they saw, their price, the bounty they'd report and their seconds left.
   - **Settings**: the seconds to pay, the price (% of the bounty and a minimum), which crimes can be hushed (stealing, pickpocketing, trespassing), the gold glow, and each message.
 

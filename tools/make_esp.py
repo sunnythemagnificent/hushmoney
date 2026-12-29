@@ -242,7 +242,7 @@ def branches():
 
 def quest():
     # Start Game Enabled 0x1, Allow Repeated Stages 0x8, 0x10 (as the game's own dialogue quests); priority 90; Misc
-    p = (sub("EDID", zstr(QUEST_EDID)) + sub("FULL", zstr("Hush Money")) +
+    p = (sub("EDID", zstr(QUEST_EDID)) + sub("FULL", zstr("Sneakthief")) +
          sub("DNAM", u16(0x0019) + u8(90) + u8(0) + u32(0) + u32(6)) + sub("NEXT", b"") + sub("ANAM", u32(0)))
     return record("QUST", fid(IDS["Quest"]), p)
 
@@ -460,7 +460,7 @@ def build(life_detected):
     top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), notice_id(BOUNTY_SLOTS - 1, True), COURIER_QUEST, WITNESS_QUEST])
     hedr = struct.pack("<fiI", 1.70, COUNT, top_id + 1)
     tes4 = (sub("HEDR", hedr) + sub("CNAM", zstr("evodube")) +
-            sub("SNAM", zstr("Hush Money: pay off the witness before they tell the guards")) +
+            sub("SNAM", zstr("Sneakthief: crime and law, built on Hush Money by evodube")) +
             sub("MAST", zstr("Skyrim.esm")) + sub("DATA", b"\0" * 8))
     return record("TES4", 0, tes4, flags=0x200) + body   # 0x200 = ESL (light plugin)
 
