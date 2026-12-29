@@ -34,7 +34,7 @@ Built on top of Hush Money; each part can be switched off under `[Law]` in `Hush
 
 - **Witnesses** walk (the timid run) to a guard. Pay, persuade, intimidate or kill them first. Friends, beggars and fellow Guild members stay quiet; people who know you name you.
 - **Cases**: no bounty until your description, the scene, the stolen goods or time pin it on you. A guard looks over the scene. Guards question you (deny, blame someone, bribe, confess, walk away); someone you blame is looked into for a couple of hours.
-- **Also noticed**: attacks and killings no guard saw, valuables taken unseen, creeping about indoors, opening graves in Falkreath.
+- **Also noticed**: attacks and killings no guard saw, valuables taken unseen from homes, businesses, inns, settlements and army camps (never dungeons or forts), creeping about indoors, opening graves in Falkreath.
 - **Descriptions** cover clothes, face, race, sex and drawn weapon; an illusion effect hides your face.
 - **Holds** differ by race, war side, who holds the hold, College, vampirism and summoning, and Thane status. Word of serious crimes reaches other holds. Cold murders can reopen. In Riften the Guild can lose a file.
 - **Changing clothes**: a guard with a reason to stop you checks your pack. Two described pieces, or one rare or enchanted one, count against you.

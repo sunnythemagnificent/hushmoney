@@ -132,6 +132,27 @@ namespace Watch
 			return total;
 		}
 
+
+		// somewhere people would miss their things: homes, businesses, inns, settlements and army camps.
+		// Never a dungeon or fort, and not out in the wilds.
+		bool Missed(const RE::BGSLocation* a_here)
+		{
+			for (auto* loc = a_here; loc; loc = loc->parentLoc) {
+				if (loc->HasKeywordString("LocTypeDungeon") || loc->HasKeywordString("LocTypeMilitaryFort")) {
+					return false;
+				}
+			}
+			for (auto* loc = a_here; loc; loc = loc->parentLoc) {
+				for (const char* k : { "LocTypeHouse", "LocTypePlayerHouse", "LocTypeDwelling", "LocTypeStore", "LocTypeInn",
+						 "LocTypeHabitation", "LocTypeTemple", "LocTypeGuild", "LocTypeFarm", "LocTypeLumberMill", "LocTypeMilitaryCamp" }) {
+					if (loc->HasKeywordString(k)) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
 		// thefts nobody saw: the owner may notice
 		void Missing(float a_now)
 		{
@@ -141,7 +162,8 @@ namespace Watch
 			const int  value = StolenValue(owner);
 			const int  more = g_stolen < 0 ? 0 : value - g_stolen;
 			g_stolen = value;
-			if (more >= 100 && g_clock - g_noticed > 5.0f && s.hold && s.thefts.size() < 8 && Onlookers(3000.0f).empty() &&
+			if (more >= 100 && g_clock - g_noticed > 5.0f && s.hold && s.thefts.size() < 8 && Missed(player->GetCurrentLocation()) &&
+				Onlookers(3000.0f).empty() &&
 				Util::Roll(0, 99) < 35) {
 				Law::Theft t;
 				t.owner = owner;
