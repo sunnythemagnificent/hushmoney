@@ -2,11 +2,11 @@
 // Small helpers. Everything here is called on the game's main thread.
 #pragma once
 
+namespace Util
+{
 	// run on the game's thread after a real-time wait (menus stop the player's update, so it can't count there)
 	void Later(int a_ms, std::function<void()> a_then);
 
-namespace Util
-{
 	void Notify(const std::string& a_text);
 	// what closing a UIHOLD popup without picking means (the game's own box can't be closed)
 	inline constexpr int kLast = -2;      // the last button
