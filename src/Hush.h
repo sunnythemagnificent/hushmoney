@@ -24,4 +24,6 @@ namespace Hush
 		std::vector<WitnessRow> witnesses;      // everyone waiting to be paid
 	};
 	Status Snapshot();
+
+	std::vector<RE::FormID> Waiting();  // witnesses who haven't told, been paid or died
 }

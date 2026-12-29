@@ -7,6 +7,7 @@
 #include "Law.h"
 
 #include "Courier.h"
+#include "Marks.h"
 #include "Plant.h"
 #include "Talk.h"
 #include "Config.h"
@@ -993,6 +994,7 @@ namespace Law
 		Watch::OnDataLoaded();
 		Notices::OnDataLoaded();
 		Courier::OnDataLoaded();
+		Marks::OnDataLoaded();
 		Talk::OnDataLoaded();
 		::Plant::OnDataLoaded();
 	}
@@ -1025,6 +1027,7 @@ namespace Law
 		Posters::Update(now);
 		Notices::Update(now);
 		Courier::Update(now);
+		Marks::Update();
 		::Plant::Update(now);
 		g_tick = 0.0f;
 	}
@@ -1056,6 +1059,7 @@ namespace Law
 		g_approach = 0.0f;
 		Watch::Revert();
 		Courier::Revert();
+		Marks::Revert();
 		Talk::Revert();
 		::Plant::Revert();
 	}

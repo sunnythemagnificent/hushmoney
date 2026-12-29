@@ -324,6 +324,25 @@ def courier_quest():   # the marker that leads to a murder's dispatch rider
     return record("QUST", fid(COURIER_QUEST), p)
 
 
+WITNESS_QUEST = 0x882
+WITNESS_SLOTS = 6
+
+
+def witness_quest():   # a marker over everyone who saw you and hasn't told yet
+    p = (sub("EDID", zstr("HM_Witness")) + sub("FULL", zstr("Loose Ends")) +
+         sub("DNAM", u16(0x0008) + u8(60) + u8(0xFF) + u32(0) + u32(8)) + sub("NEXT", b""))
+    p += sub("INDX", u16(10) + u8(0) + u8(0)) + sub("QSDT", u8(0)) + sub("CNAM", zstr(
+        "Someone saw what I did. They're marked until they're paid off, silenced, or have told a guard."))
+    for i in range(WITNESS_SLOTS):
+        p += sub("QOBJ", u16(10 + i)) + sub("FNAM", u32(0)) + sub("NNAM", zstr("Witness"))
+        p += sub("QSTA", i32(i) + u32(0))
+    p += sub("ANAM", u32(WITNESS_SLOTS))
+    for i in range(WITNESS_SLOTS):
+        p += (sub("ALST", u32(i)) + sub("ALID", zstr(f"Witness{i + 1}")) +
+              sub("FNAM", u32(OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT)) + sub("VTCK", u32(0)) + sub("ALED", b""))
+    return record("QUST", fid(WITNESS_QUEST), p)
+
+
 LETTERS = [   # carried by the blades someone you jailed has hired: one for each kind of lie
     ("Letter", "I sat in a cell for another's thieving, and I know who slipped it on me. Rough them up.\n\n"
                "Half now. The rest when they've been made sorry."),
@@ -419,8 +438,8 @@ def build(life_detected):
             group("ACTI", poster()) +
             group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True)) + letters()) +
             group("ARMA", addons) + group("ARMO", armor) +
-            group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS)) + courier_quest()) + group("DLBR", branches()))
-    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), NOTICE + BOUNTY_SLOTS * 2 - 1, COURIER_QUEST])
+            group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS)) + courier_quest() + witness_quest()) + group("DLBR", branches()))
+    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), NOTICE + BOUNTY_SLOTS * 2 - 1, COURIER_QUEST, WITNESS_QUEST])
     hedr = struct.pack("<fiI", 1.70, COUNT, top_id + 1)
     tes4 = (sub("HEDR", hedr) + sub("CNAM", zstr("evodube")) +
             sub("SNAM", zstr("Hush Money: pay off the witness before they tell the guards")) +
@@ -459,6 +478,7 @@ def write_ids():
     lines.append(f"\tinline constexpr RE::FormID kBountyQuest = 0x{BOUNTY_QUEST:X};  // and the next two")
     lines.append(f"\tinline constexpr RE::FormID kNotice = 0x{NOTICE:X};  // + slot * 2, + 1 for dead or alive")
     lines.append(f"\tinline constexpr RE::FormID kCourierQuest = 0x{COURIER_QUEST:X};")
+    lines.append(f"\tinline constexpr RE::FormID kWitnessQuest = 0x{WITNESS_QUEST:X};")
     lines.append(f"\tinline constexpr int kBountySlots = {BOUNTY_SLOTS};")
     lines += ["", "\t// Skyrim.esm", f"\tinline constexpr RE::FormID kGold = 0x{GOLD:06X};  // Gold001", f"\tinline constexpr RE::FormID kGuardFaction = 0x{GUARD_FACTION:06X};  // IsGuardFaction", "}", ""]
     open(os.path.join(ROOT, "src", "EspIds.h"), "w", newline="\n").write("\n".join(lines))

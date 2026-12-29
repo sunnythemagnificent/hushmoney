@@ -1294,6 +1294,20 @@ namespace Hush
 		Justice::OnLoaded();
 	}
 
+	std::vector<RE::FormID> Waiting()
+	{
+		std::vector<RE::FormID> out;
+		std::lock_guard         lk(g_mtx);
+		for (const auto& r : g_reports) {
+			for (const auto& w : r.witnesses) {
+				if (!w.done && r.bounty > 0) {
+					out.push_back(w.formID);
+				}
+			}
+		}
+		return out;
+	}
+
 	void Settled(RE::TESFaction* a_faction)
 	{
 		// (called from the law's frame, where the lock is free, or from a message box's task)

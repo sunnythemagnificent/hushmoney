@@ -71,6 +71,7 @@ namespace EspIds
 	inline constexpr RE::FormID kBountyQuest = 0x840;  // and the next two
 	inline constexpr RE::FormID kNotice = 0x843;  // + slot * 2, + 1 for dead or alive
 	inline constexpr RE::FormID kCourierQuest = 0x849;
+	inline constexpr RE::FormID kWitnessQuest = 0x882;
 	inline constexpr int kBountySlots = 3;
 
 	// Skyrim.esm
