@@ -1012,6 +1012,7 @@ namespace Hush
 			}
 			spdlog::info("Paying the bounty with {:08X} to {} ({:08X})", hold->GetFormID(), Name(a), a_speaker);
 			hold->PlayerPayCrimeGold(true, !Config::Get().noJailOnPayFine);
+			Law::Paid(hold->GetFormID());
 			std::lock_guard lk(g_mtx);
 			g_shownBounty = -1;
 		}

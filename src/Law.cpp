@@ -1003,6 +1003,18 @@ namespace Law
 		return &g_state.cases.back();
 	}
 
+	void Paid(RE::FormID a_hold)
+	{
+		for (auto& c : g_state.cases) {
+			// thefts and trespass are settled by the fine; a killing or beating you're not yet wanted for isn't
+			const bool petty = c.kind == Kind::kSteal || c.kind == Kind::kPickpocket || c.kind == Kind::kTrespass;
+			if (c.hold == a_hold && !c.innocent && c.stage != Stage::kClosed && (petty || c.stage == Stage::kWanted)) {
+				spdlog::info("Fine paid: case {} closed", c.id);
+				c.stage = Stage::kClosed;
+			}
+		}
+	}
+
 	void MakeWanted(Case& c, const std::string& a_why)
 	{
 		auto* player = RE::PlayerCharacter::GetSingleton();

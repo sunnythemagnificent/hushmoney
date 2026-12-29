@@ -10,6 +10,7 @@
 // alone.
 #include "Fines.h"
 #include "Config.h"
+#include "Law.h"
 
 namespace Fines
 {
@@ -25,6 +26,7 @@ namespace Fines
 				a_faction->GetName() && *a_faction->GetName() ? fmt::format(" ({})", a_faction->GetName()) : std::string(),
 				a_removeStolenItems ? "taken" : "kept", a_goToJail && stay ? "let go where you stand (no jail)" : a_goToJail ? "to the jail" : "no jail");
 			a_faction->PlayerPayCrimeGold(a_removeStolenItems, a_goToJail && !stay);
+			SKSE::GetTaskInterface()->AddTask([id = a_faction->GetFormID()] { Law::Paid(id); });  // (we're on a script thread)
 		}
 	}
 
