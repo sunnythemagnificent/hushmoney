@@ -260,7 +260,7 @@ namespace Justice
 					auto* race = RE::PlayerCharacter::GetSingleton()->GetRace();
 					const auto r = race ? race->GetFormID() : 0;
 					if (hold == kEastmarch) {
-						slip = (r == 0x13742 || r == 0x13749) ? 60 : r == 0x13746 ? 10 : 30;  // Dunmer and Bosmer; Nords
+						slip = (r == 0x13742 || r == 0x13743 || r == 0x13740) ? 60 : r == 0x13746 ? 10 : 30;  // Dunmer, Altmer, Argonians; Nords
 					} else if (hold == kHaafingar) {
 						slip = 10;
 					} else if (hold == kRift) {
