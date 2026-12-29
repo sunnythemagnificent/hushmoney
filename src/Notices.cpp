@@ -58,7 +58,8 @@ namespace Notices
 			if (!q) {
 				return;
 			}
-			q->fullName = fmt::format("Bounty: {}", c.title).c_str();
+			// the journal doesn't wrap a long title, so leave off the hold there (the objective keeps it)
+			q->fullName = fmt::format("Bounty: {}", c.title.substr(0, c.title.rfind(" of "))).c_str();
 			for (auto* o : q->objectives) {
 				if (!o) {
 					continue;
