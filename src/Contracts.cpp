@@ -60,12 +60,12 @@ namespace Contracts
 		}
 
 		// the game's bandits: one of the right race and sex for the name when there is one
-		RE::TESNPC* Bandit(const Names::Who& a_who)
+		RE::TESNPC* Bandit(const Names::Who& a_who, std::string_view a_kind = "Bandit")
 		{
 			std::vector<RE::TESNPC*> all, sex, exact;
 			for (auto* npc : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::TESNPC>()) {
 				const char* n = npc ? npc->GetName() : nullptr;
-				if (!n || npc->IsUnique() || npc->IsEssential() || std::string_view(n) != "Bandit") {
+				if (!n || npc->IsUnique() || npc->IsEssential() || std::string_view(n) != a_kind) {
 					continue;
 				}
 				all.push_back(npc);
@@ -79,6 +79,82 @@ namespace Contracts
 			}
 			const auto& from = !exact.empty() ? exact : !sex.empty() ? sex : all;
 			return from.empty() ? nullptr : from[Util::Roll(0, static_cast<int>(from.size()) - 1)];
+		}
+
+		// a dungeon anywhere but the hold that wants them
+		RE::BGSLocation* Lair(RE::FormID a_hold)
+		{
+			static const std::pair<RE::FormID, const char*> holds[] = { { 0x000267EA, "Whiterun Hold" }, { 0x000267E3, "Eastmarch" },
+				{ 0x00029DB0, "Haafingar" }, { 0x0002816B, "The Rift" }, { 0x0002816C, "The Reach" }, { 0x0002816D, "Hjaalmarch" },
+				{ 0x0002816E, "The Pale" }, { 0x0002816F, "Winterhold" }, { 0x00028170, "Falkreath Hold" } };
+			const char* own = "";
+			for (const auto& [id, name] : holds) {
+				own = id == a_hold ? name : own;
+			}
+			auto*                         keyword = RE::TESForm::LookupByEditorID<RE::BGSKeyword>("LocTypeDungeon");
+			std::vector<RE::BGSLocation*> found;
+			for (auto* l : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::BGSLocation>()) {
+				if (!l || !keyword || !l->HasKeyword(keyword) || !l->worldLocMarker.get() || !l->GetName() || !*l->GetName()) {
+					continue;
+				}
+				bool at_home = false;
+				for (auto* p = l->parentLoc; p; p = p->parentLoc) {
+					at_home = at_home || (p->GetName() && std::string_view(p->GetName()) == own);
+				}
+				if (!at_home) {
+					found.push_back(l);
+				}
+			}
+			return found.empty() ? Hideout() : found[Util::Roll(0, static_cast<int>(found.size()) - 1)];
+		}
+
+		// one of the game's better enchanted things that isn't an artifact
+		template <class T, class F>
+		RE::TESBoundObject* Fine(F a_fits)
+		{
+			std::vector<T*> found;
+			for (auto* item : RE::TESDataHandler::GetSingleton()->GetFormArray<T>()) {
+				const auto* file = item ? item->GetFile(0) : nullptr;
+				const char* name = item ? item->GetName() : nullptr;
+				// (the game's own "... of ..." enchanted gear; named treasures stay where they are)
+				if (file && name && std::string_view(file->GetFilename()) == "Skyrim.esm" && item->formEnchanting && item->GetPlayable() &&
+					std::string_view(name).find(" of ") != std::string_view::npos && !item->HasKeywordString("DaedricArtifact") &&
+					!item->HasKeywordString("VendorNoSale") && a_fits(item)) {
+					found.push_back(item);
+				}
+			}
+			if (found.empty()) {
+				return nullptr;
+			}
+			std::sort(found.begin(), found.end(), [](const T* a, const T* b) { return a->GetGoldValue() > b->GetGoldValue(); });
+			return found[Util::Roll(0, static_cast<int>((std::min)(found.size(), std::size_t{ 40 })) - 1)];
+		}
+
+		// a serial killer: hard to put down, and dressed in the takings
+		void Arm(RE::Actor* a)
+		{
+			using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
+			const auto worn = [](auto a_slot) {
+				return Fine<RE::TESObjectARMO>([a_slot](RE::TESObjectARMO* x) { return x->HasPartOf(a_slot); });
+			};
+			const auto weapon = Fine<RE::TESObjectWEAP>([](RE::TESObjectWEAP* x) {
+				return x->IsOneHandedSword() || x->IsTwoHandedSword() || x->IsOneHandedAxe() || x->IsTwoHandedAxe();
+			});
+			auto* equip = RE::ActorEquipManager::GetSingleton();
+			for (auto* item : { worn(Slot::kBody), worn(Slot::kHands), worn(Slot::kFeet), worn(Slot::kHair), weapon }) {
+				if (item && equip) {
+					a->AddObjectToContainer(item, nullptr, 1, nullptr);
+					equip->EquipObject(a, item);
+					spdlog::info("Serial killer carries {} ({:08X})", item->GetName(), item->GetFormID());
+				}
+			}
+			auto* values = a->AsActorValueOwner();
+			values->SetBaseActorValue(RE::ActorValue::kHealth, 700.0f);
+			values->SetBaseActorValue(RE::ActorValue::kStamina, 300.0f);
+			for (const auto skill : { RE::ActorValue::kOneHanded, RE::ActorValue::kTwoHanded, RE::ActorValue::kHeavyArmor,
+					 RE::ActorValue::kLightArmor, RE::ActorValue::kBlock }) {
+				values->SetBaseActorValue(skill, 90.0f);
+			}
 		}
 
 		// somebody at a hideout; a_spread: how far from its marker
@@ -96,13 +172,14 @@ namespace Contracts
 			return a;
 		}
 
-		RE::Actor* Spawn(const std::string& a_name, const RE::BGSLocation* a_where)
+		RE::Actor* Spawn(const std::string& a_name, const RE::BGSLocation* a_where, bool a_serial = false)
 		{
 			auto* marker = a_where ? a_where->worldLocMarker.get().get() : nullptr;
 			if (!marker) {
 				return nullptr;
 			}
-			auto* a = Place(Bandit(Names::Of(a_name)), marker, 0);
+			auto* base = a_serial ? Bandit(Names::Of(a_name), "Bandit Chief") : nullptr;
+			auto* a = Place(base ? base : Bandit(Names::Of(a_name)), marker, 0);
 			if (a) {
 				a->SetDisplayName(a_name.c_str(), true);
 				g_placed.push_back({ a->GetFormID(), marker->GetFormID() });
@@ -128,7 +205,10 @@ namespace Contracts
 		using Names::kBrawler;
 		using Names::kKiller;
 
-		std::int32_t Pay(int a_sort) { return a_sort == kThief ? kThiefPay : a_sort == kBrawler ? kAssaultPay : kMurderPay; }
+		std::int32_t Pay(int a_sort)
+		{
+			return a_sort == kThief ? kThiefPay : a_sort == kBrawler ? kAssaultPay : a_sort == Names::kSerial ? kSerialPay : kMurderPay;
+		}
 
 		// three thieves are always wanted; someone worse only now and then, each kind resting a while after
 		void Refresh()
@@ -158,7 +238,10 @@ namespace Contracts
 			if (ready.empty() || Util::Roll(0, 99) >= 40) {
 				return;
 			}
-			const int sort = ready[Util::Roll(0, static_cast<int>(ready.size()) - 1)];
+			int sort = ready[Util::Roll(0, static_cast<int>(ready.size()) - 1)];
+			if (sort == kKiller && Util::Roll(0, 99) < 20) {
+				sort = Names::kSerial;  // one murder bounty in five
+			}
 			s.violent = static_cast<std::uint32_t>(sort);
 			s.violentName = Names::Make(sort);
 			s.violentUntil = now + 2.0f;
@@ -170,11 +253,15 @@ namespace Contracts
 		bool Take(RE::FormID a_hold, int a_sort, const std::string& a_name, bool a_posted)
 		{
 			const int slot = Notices::FreeSlot();
-			auto*     where = slot ? Hideout() : nullptr;
+			const bool serial = a_sort == Names::kSerial;
+			auto*     where = !slot ? nullptr : serial ? Lair(a_hold) : Hideout();
 			// "of Riften": the hold that wants them
 			const std::string hold = Law::HoldName(a_hold);
 			const auto        full = hold == "the hold" ? a_name : fmt::format("{} of {}", a_name, hold);
-			auto*             target = where ? Spawn(full, where) : nullptr;
+			auto*             target = where ? Spawn(full, where, serial) : nullptr;
+			if (target && serial) {
+				Arm(target);
+			}
 			spdlog::info("Bounty asked for: slot {}, hideout {}, target {}", slot, where ? where->GetName() : "none", target != nullptr);
 			if (!target) {
 				return false;
@@ -182,17 +269,18 @@ namespace Contracts
 			Law::Contract c;
 			c.target = target->GetFormID();
 			c.hold = a_hold;
-			c.alive = a_sort == kKiller ? 0 : 1;
+			c.alive = a_sort == kKiller || serial ? 0 : 1;
 			c.reward = Pay(a_sort);
 			c.title = full;
-			c.gang = Gang(a_sort, where);
+			c.gang = serial ? std::vector<RE::FormID>{} : Gang(a_sort, where);  // a serial killer works alone
 			c.slot = static_cast<std::uint32_t>(slot);
 			c.done = a_posted ? 4 : 0;
 			c.posted = Util::Days();
 			Notices::Start(c, target, where);
 			Law::Get().contracts.push_back(c);
 			if (!a_posted) {
-				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}. They have company.", full, where->GetName()));
+				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.{}", full, where->GetName(),
+					serial ? " They work alone, and they're very dangerous." : " They have company."));
 			}
 			return true;
 		}
@@ -524,13 +612,17 @@ namespace Contracts
 				choices.push_back({ a_posted, a_sort, a_name });
 				const std::string hold = Law::HoldName(a_hold);
 				const auto        shown = a_posted || hold == "the hold" ? a_name : fmt::format("{} of {}", a_name, hold);
-				rows.push_back(a_sort == kKiller ? fmt::format("{}, dead or alive ({} gold)", shown, Pay(a_sort)) :
+				rows.push_back(a_sort == Names::kSerial ? fmt::format("{}, a serial killer, dead or alive ({} gold)", shown, Pay(a_sort)) :
+				               a_sort == kKiller         ? fmt::format("{}, dead or alive ({} gold)", shown, Pay(a_sort)) :
 				                                   fmt::format("{}, wanted alive ({} gold, half if dead)", shown, Pay(a_sort)));
 			};
 			int thieves = 0;
 			for (const auto& c : law.contracts) {
 				if (c.done == 4) {
-					const int sort = c.reward == kThiefPay ? kThief : c.reward == kAssaultPay ? kBrawler : kKiller;
+					const int sort = c.reward == kThiefPay   ? kThief :
+					                 c.reward == kAssaultPay ? kBrawler :
+					                 c.reward == kSerialPay  ? static_cast<int>(Names::kSerial) :
+					                                           kKiller;
 					add(c.target, sort, c.title);
 					thieves += sort == kThief ? 1 : 0;
 				}

@@ -58,7 +58,7 @@ namespace Names
 	{
 		const char* first = kFirst[Util::Roll(0, static_cast<int>(std::size(kFirst)) - 1)].name;
 		const char* known = a_sort == kThief ? One(kThiefKnown) : a_sort == kBrawler ? One(kBrawlerKnown) :
-		                    a_sort == kKiller ? One(kKillerKnown) : "Stranger";
+		                    a_sort == kKiller || a_sort == kSerial ? One(kKillerKnown) : "Stranger";
 		return fmt::format("{} the {}", first, known);
 	}
 

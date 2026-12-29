@@ -9,7 +9,8 @@ namespace Names
 		kThief,
 		kBrawler,  // assault
 		kKiller,
-		kStranger  // the culprit behind a wrongful accusation
+		kStranger,  // the culprit behind a wrongful accusation
+		kSerial     // rare: a killer with a long list behind them
 	};
 
 	struct Who

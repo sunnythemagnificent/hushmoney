@@ -5,7 +5,7 @@
 
 namespace Contracts
 {
-	inline constexpr std::int32_t kThiefPay = 500, kAssaultPay = 650, kMurderPay = 800;
+	inline constexpr std::int32_t kThiefPay = 500, kAssaultPay = 650, kMurderPay = 800, kSerialPay = 2500;
 
 	void OnDataLoaded();
 	void Disband(const Law::Contract& a_contract, bool a_all);  // send a target's friends away

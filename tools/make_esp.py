@@ -379,7 +379,7 @@ def letters():
 
 
 def notice(slot, dead):
-    terms = ("Dead or alive. Bring them, or their head, to any hold guard.\nReward: 800 gold." if dead else
+    terms = ("Dead or alive. Bring them, or their head, to any hold guard." if dead else
              "Wanted alive, to stand trial. Bring them to any hold guard.\nHalf pay if they die.")
     text = ("<font face='$HandwrittenFont'>\nBOUNTY\n\n<Alias=Target>\nlast seen at <Alias=Place>\n\n" + terms +
             "\n\nTake this notice to accept.</font>")
