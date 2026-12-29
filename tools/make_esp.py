@@ -56,6 +56,7 @@ TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Br
     ("turnin", "HM_TurnIn", "top", "I've brought in your bounty."),
     ("ask", "HM_Ask", "top", "Did you see anything strange lately?"),
     ("tell", "HM_Tell", "top", "I saw who did it. Search them."),
+    ("ledger", "HM_Ledger", "top", "What do you have on me?"),
     ("qdeny", "HM_Qdeny", "top", 'I had nothing to do with it.'),
     ("qblame", "HM_Qblame", "top", "It wasn't me. I saw who did it."),
     ("qbribe", "HM_Qbribe", "top", 'Perhaps some gold clears this up.'),
@@ -70,10 +71,10 @@ TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Br
 ]
 TOPIC_ID = {"pay": 0x811, "broke": 0x812, "refuse": 0x813, "bounty": 0x814,
             "charm": 0x815, "threat": 0x816, "news": 0x817, "bounts": 0x818, "turnin": 0x819, "ask": 0x81A, "tell": 0x81B,
-            "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A}  # (0x810: HM_Hello, dropped)
+            "ledger": 0x85B, "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A}  # (0x810: HM_Hello, dropped)
 BRANCH_ID = {"pay": 0x821, "broke": 0x822, "refuse": 0x823, "bounty": 0x824,
              "charm": 0x825, "threat": 0x826, "news": 0x827, "bounts": 0x828, "turnin": 0x829, "ask": 0x82A, "tell": 0x82B,
-             "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A}
+             "ledger": 0x86B, "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A}
 
 # INFOs: key, topic, flags, the NPC's line, emotion (type, value), seconds of silence for its voice file
 #   emotion: 0 Neutral 1 Anger 2 Disgust 3 Fear 4 Sad 5 Happy 6 Surprise
@@ -91,6 +92,7 @@ INFOS = [
     ("TurnIn1", "turnin", GOODBYE, "Good work. Here's what it's worth.", (5, 40), 2.6),
     ("Ask1", "ask", GOODBYE, "Let me think.", (0, 50), 2.0),
     ("Tell1", "tell", GOODBYE, "Did you now? Show me.", (0, 50), 2.2),
+    ("Ledger1", "ledger", GOODBYE, "Let me check the ledger.", (0, 40), 2.0),
     ("Qdeny1", "qdeny", GOODBYE, "We'll see about that.", (1, 40), 2.0),
     ("Qblame1", "qblame", 0, 'Oh? Who, then?', (0, 40), 2.0),
     ("Qbribe1", "qbribe", GOODBYE, 'Hm. Is that so.', (0, 40), 2.0),
@@ -105,7 +107,7 @@ INFOS = [
 ]
 INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bounty1": 0x837,
            "Charm1": 0x838, "Threat1": 0x839, "News1": 0x83A, "Bounts1": 0x83B, "TurnIn1": 0x83C, "Ask1": 0x83D, "Tell1": 0x83E,
-           "Qdeny1": 0x870, "Qblame1": 0x871, "Qbribe1": 0x872, "Qconfess1": 0x873, "Qwalk1": 0x874, "Qnever1": 0x875, "Qnamea1": 0x876, "Qnameb1": 0x877, "Qnamec1": 0x878, "Qnamed1": 0x879, "Qnamee1": 0x87A}   # (0x830-0x832: the greetings, dropped)
+           "Ledger1": 0x87B, "Qdeny1": 0x870, "Qblame1": 0x871, "Qbribe1": 0x872, "Qconfess1": 0x873, "Qwalk1": 0x874, "Qnever1": 0x875, "Qnamea1": 0x876, "Qnameb1": 0x877, "Qnamec1": 0x878, "Qnamed1": 0x879, "Qnamee1": 0x87A}   # (0x830-0x832: the greetings, dropped)
 
 
 def fid(local): return M | local
@@ -170,7 +172,7 @@ def flag(name):   # a global the DLL sets to 1 while the topic applies
     return ctda(GET_GLOBAL, EQ, 1, fid(IDS[name]))
 
 
-CONDITIONS = {"charm": witness(), "threat": witness(), "news": guard(), "bounts": guard(), "turnin": guard() + flag("TurnIn"),
+CONDITIONS = {"charm": witness(), "threat": witness(), "ledger": guard(), "news": guard(), "bounts": guard(), "turnin": guard() + flag("TurnIn"),
               "ask": flag("Interview"), "tell": guard() + flag("CanTell"), "pay": witness() + gold(GE), "broke": witness() + gold(LT), "refuse": witness(), "bounty": guard() + bounty_gold()}
 
 

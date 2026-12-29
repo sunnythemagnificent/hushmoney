@@ -41,6 +41,16 @@ namespace Config
 		int  coldPetty = 3;
 		int  coldSerious = 5;
 		int  coldMurder = 15;
+		// [Prices]
+		bool victimStatus = true;  // hurting a Jarl, a guard or the well-off costs more; beggars and the poor less
+		bool repeatMurder = true;  // each killing after the first in a hold costs more
+		bool fade = true;          // small bounties wear away
+		int  fadeMax = 200;
+		int  fadePerDay = 20;
+		int  escapeGold = 500;     // added for breaking out of jail
+		int  prices[9][7];         // your own price per hold and crime (-1: the game's)
+
+		Settings() { std::fill_n(&prices[0][0], 9 * 7, -1); }
 	};
 
 	void            Load();

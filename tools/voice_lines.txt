@@ -10,6 +10,7 @@ HM_Quest_HM_Bounts_0000083B_1.wav 2.0
 HM_Quest_HM_TurnIn_0000083C_1.wav 2.6
 HM_Quest_HM_Ask_0000083D_1.wav 2.0
 HM_Quest_HM_Tell_0000083E_1.wav 2.2
+HM_Quest_HM_Ledger_0000087B_1.wav 2.0
 HM_Quest_HM_Qdeny_00000870_1.wav 2.0
 HM_Quest_HM_Qblame_00000871_1.wav 2.0
 HM_Quest_HM_Qbribe_00000872_1.wav 2.0

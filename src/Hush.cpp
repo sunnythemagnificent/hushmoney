@@ -29,6 +29,7 @@
 #include "Contracts.h"
 #include "Plant.h"
 #include "Talk.h"
+#include "Rates.h"
 #include "Justice.h"
 #include "Law.h"
 #include "Util.h"
@@ -1039,7 +1040,9 @@ namespace Hush
 			if (!player || !a) {
 				return;
 			}
-			if (a_what == 2) {
+			if (a_what == 7) {
+				Rates::ShowLedger();
+			} else if (a_what == 2) {
 				Contracts::News(a);
 			} else if (a_what == 3) {
 				Contracts::Bounties(a);
@@ -1264,7 +1267,7 @@ namespace Hush
 		g_interview = local(EspIds::kInterview) ? local(EspIds::kInterview)->As<RE::TESGlobal>() : nullptr;
 		g_turnIn = local(EspIds::kTurnIn) ? local(EspIds::kTurnIn)->As<RE::TESGlobal>() : nullptr;
 		g_canTell = local(EspIds::kCanTell) ? local(EspIds::kCanTell)->As<RE::TESGlobal>() : nullptr;
-		g_actions = { { id(EspIds::kInfoCharm1), 0 }, { id(EspIds::kInfoThreat1), 1 }, { id(EspIds::kInfoNews1), 2 },
+		g_actions = { { id(EspIds::kInfoCharm1), 0 }, { id(EspIds::kInfoLedger1), 7 }, { id(EspIds::kInfoThreat1), 1 }, { id(EspIds::kInfoNews1), 2 },
 			{ id(EspIds::kInfoBounts1), 3 }, { id(EspIds::kInfoTurnIn1), 4 }, { id(EspIds::kInfoAsk1), 5 },
 			{ id(EspIds::kInfoTell1), 6 },
 			{ id(EspIds::kInfoQdeny1), 10 }, { id(EspIds::kInfoQblame1), 11 }, { id(EspIds::kInfoQbribe1), 12 },

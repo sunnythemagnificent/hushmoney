@@ -1,6 +1,7 @@
 // Hush Money - pay off the witness before they tell the guards, in Skyrim Special Edition.
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 #include "Config.h"
+#include "Rates.h"
 
 namespace Config
 {
@@ -47,6 +48,18 @@ namespace Config
 		g_s.coldPetty = std::clamp(ReadInt("Law", "ColdPetty", d.coldPetty), 1, 60);
 		g_s.coldSerious = std::clamp(ReadInt("Law", "ColdSerious", d.coldSerious), 1, 90);
 		g_s.coldMurder = std::clamp(ReadInt("Law", "ColdMurder", d.coldMurder), 1, 180);
+		g_s.victimStatus = ReadBool("Prices", "VictimStatus", d.victimStatus);
+		g_s.repeatMurder = ReadBool("Prices", "RepeatMurder", d.repeatMurder);
+		g_s.fade = ReadBool("Prices", "Fade", d.fade);
+		g_s.fadeMax = std::clamp(ReadInt("Prices", "FadeMax", d.fadeMax), 0, 5000);
+		g_s.fadePerDay = std::clamp(ReadInt("Prices", "FadePerDay", d.fadePerDay), 1, 1000);
+		g_s.escapeGold = std::clamp(ReadInt("Prices", "EscapeGold", d.escapeGold), 0, 10000);
+		for (int h = 0; h < Rates::kHolds; ++h) {
+			for (int c = 0; c < Rates::kCrimes; ++c) {
+				const auto key = fmt::format("{}_{}", Rates::kHoldNames[h], Rates::kCrimeKeys[c]);
+				g_s.prices[h][c] = std::clamp(ReadInt("Prices", key.c_str(), -1), -1, 60000);
+			}
+		}
 		spdlog::info("Settings: {} s to pay, price {}% of the bounty (at least {} gold); steal {}, pickpocket {}, trespass {}; glow {}; no jail on paying a fine {}",
 			g_s.windowSeconds, g_s.pricePercent, g_s.minimumPrice, g_s.steal, g_s.pickpocket, g_s.trespass, g_s.glow, g_s.noJailOnPayFine);
 	}
@@ -81,6 +94,18 @@ namespace Config
 		Write("Law", "ColdPetty", std::to_string(g_s.coldPetty));
 		Write("Law", "ColdSerious", std::to_string(g_s.coldSerious));
 		Write("Law", "ColdMurder", std::to_string(g_s.coldMurder));
+		WriteBool("Prices", "VictimStatus", g_s.victimStatus);
+		WriteBool("Prices", "RepeatMurder", g_s.repeatMurder);
+		WriteBool("Prices", "Fade", g_s.fade);
+		Write("Prices", "FadeMax", std::to_string(g_s.fadeMax));
+		Write("Prices", "FadePerDay", std::to_string(g_s.fadePerDay));
+		Write("Prices", "EscapeGold", std::to_string(g_s.escapeGold));
+		for (int h = 0; h < Rates::kHolds; ++h) {
+			for (int c = 0; c < Rates::kCrimes; ++c) {
+				const auto key = fmt::format("{}_{}", Rates::kHoldNames[h], Rates::kCrimeKeys[c]);
+				Write("Prices", key.c_str(), std::to_string(g_s.prices[h][c]));
+			}
+		}
 	}
 
 	const Settings& Get() { return g_s; }

@@ -7,6 +7,7 @@
 #include "Menu.h"
 #include "Config.h"
 #include "Hush.h"
+#include "Rates.h"
 
 #define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 #include "SKSEMenuFramework.h"
@@ -64,6 +65,53 @@ namespace Menu
 			}
 			Hint("Several witnesses to one crime: pay any one of them and they all keep quiet. Talking to any of them stops all "
 				 "their clocks; otherwise the first to run out tells the guards.");
+		}
+
+		void __stdcall PricesPage()
+		{
+			auto&      v = Config::Edit();
+			static int hold = 0;
+			bool       c = false;
+
+			UI::SliderInt("Hold", &hold, 0, Rates::kHolds - 1, Rates::kHoldNames[hold]);
+			hold = std::clamp(hold, 0, Rates::kHolds - 1);
+			for (int i = 0; i < Rates::kCrimes; ++i) {
+				int price = Rates::Price(hold, i);
+				const int top = i == 4 ? 300 : i == 0 ? 10000 : 3000;
+				if (UI::SliderInt(Rates::kCrimeNames[i], &price, i == 0 ? 100 : 0, top)) {
+					v.prices[hold][i] = price;
+					c = true;
+				}
+			}
+			if (UI::Button("Put this hold back to the usual prices")) {
+				for (auto& price : v.prices[hold]) {
+					price = -1;
+				}
+				c = true;
+			}
+
+			UI::SeparatorText("Every hold");
+			c |= UI::SliderInt("Usual price for breaking out", &v.escapeGold, 0, 3000);
+			c |= UI::Checkbox("Who you hurt changes the price", &v.victimStatus);
+			Hint("Jarls cost four times as much, guards and the well-dressed twice, beggars and the poor half.");
+			c |= UI::Checkbox("Each killing after the first costs more", &v.repeatMurder);
+			c |= UI::Checkbox("Small bounties fade", &v.fade);
+			c |= UI::SliderInt("Fades if no more than (gold)", &v.fadeMax, 0, 1000);
+			c |= UI::SliderInt("Gold forgotten a day", &v.fadePerDay, 1, 200);
+
+			if (c) {
+				Config::Save();
+				Rates::Apply();
+			}
+		}
+
+		void __stdcall LedgerPage()
+		{
+			if (!Hush::Snapshot().ready) {
+				Hint("Load a game to see the ledger.");
+				return;
+			}
+			UI::Text("%s", Rates::Ledger().c_str());
 		}
 
 		void __stdcall SettingsPage()
@@ -135,6 +183,8 @@ namespace Menu
 		SKSEMenuFramework::SetSection("Hush Money");
 		SKSEMenuFramework::AddSectionItem("Witnesses", WitnessesPage);
 		SKSEMenuFramework::AddSectionItem("Settings", SettingsPage);
+		SKSEMenuFramework::AddSectionItem("Prices", PricesPage);
+		SKSEMenuFramework::AddSectionItem("Crime ledger", LedgerPage);
 		spdlog::info("Pages added to SKSE Menu Framework");
 	}
 }

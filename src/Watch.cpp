@@ -8,6 +8,7 @@
 #include "Config.h"
 #include "Justice.h"
 #include "Law.h"
+#include "Rates.h"
 #include "Util.h"
 
 namespace Watch
@@ -52,7 +53,7 @@ namespace Watch
 		}
 
 		// an attack or a killing just went on your bounty: did a guard see it?
-		void Violent(RE::TESFaction* a_hold, int a_before, int a_now)
+		void Violent(RE::TESFaction* a_hold, int a_before, int a_now, bool a_murder)
 		{
 			auto*      player = RE::PlayerCharacter::GetSingleton();
 			const auto seen = Onlookers(3000.0f);
@@ -62,7 +63,7 @@ namespace Watch
 			Law::Pending p;
 			p.hold = a_hold->GetFormID();
 			p.gold = a_now - a_before;
-			p.kind = p.gold >= 1000 ? Law::Kind::kMurder : Law::Kind::kAssault;
+			p.kind = a_murder ? Law::Kind::kMurder : Law::Kind::kAssault;
 			p.left = (std::max)(20.0f, Config::Get().townSeconds * 0.66f);
 			p.looks = Law::LooksNow();
 			std::size_t n = 0;
@@ -415,8 +416,15 @@ namespace Watch
 		g_primed = true;
 		for (const auto& [f, before] : rose) {
 			g_noticed = g_clock;
+			// who it was, and how many before them, change the price
+			const int  gold = static_cast<int>(player->GetViolentCrimeGoldValue(f)) - before;
+			const bool murder = gold >= Rates::MurderPrice(f);
+			if (const int extra = Rates::Surcharge(f, gold, murder)) {
+				player->ModCrimeGoldValue(f, true, extra);
+				g_violent[f] = static_cast<int>(player->GetViolentCrimeGoldValue(f));
+			}
 			if (Config::Get().investigations) {
-				Violent(f, before, static_cast<int>(player->GetViolentCrimeGoldValue(f)));
+				Violent(f, before, static_cast<int>(player->GetViolentCrimeGoldValue(f)), murder);
 			}
 		}
 		if (g_arrest.left >= 0.0f) {

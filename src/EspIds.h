@@ -34,6 +34,7 @@ namespace EspIds
 	inline constexpr RE::FormID kTopicTurnin = 0x819;
 	inline constexpr RE::FormID kTopicAsk = 0x81A;
 	inline constexpr RE::FormID kTopicTell = 0x81B;
+	inline constexpr RE::FormID kTopicLedger = 0x85B;
 	inline constexpr RE::FormID kTopicQdeny = 0x850;
 	inline constexpr RE::FormID kTopicQblame = 0x851;
 	inline constexpr RE::FormID kTopicQbribe = 0x852;
@@ -57,6 +58,7 @@ namespace EspIds
 	inline constexpr RE::FormID kInfoTurnIn1 = 0x83C;
 	inline constexpr RE::FormID kInfoAsk1 = 0x83D;
 	inline constexpr RE::FormID kInfoTell1 = 0x83E;
+	inline constexpr RE::FormID kInfoLedger1 = 0x87B;
 	inline constexpr RE::FormID kInfoQdeny1 = 0x870;
 	inline constexpr RE::FormID kInfoQblame1 = 0x871;
 	inline constexpr RE::FormID kInfoQbribe1 = 0x872;

@@ -161,6 +161,8 @@ namespace Law
 		RE::FormID            heimskrSpot = 0;  // where he preaches
 		std::vector<Plant>    plants;
 		std::vector<Grudge>   grudges;
+		std::vector<std::pair<RE::FormID, std::uint32_t>> murders;  // per hold
+		float                 faded = 0.0f;  // the day small bounties last wore down
 	};
 
 	State& Get();
