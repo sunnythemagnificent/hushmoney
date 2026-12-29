@@ -6,6 +6,7 @@
 #include "Config.h"
 #include "Hush.h"
 #include "Law.h"
+#include "Plant.h"
 #include "Util.h"
 #include "Watch.h"
 
@@ -270,6 +271,7 @@ namespace Justice
 						Util::Papyrus(a, "SetRelationshipRank",
 							RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton()), std::int32_t{ -1 }));
 						Util::Notify(fmt::format("{} is out of jail, and knows who put them there.", Util::NameOf(a)));
+						Plant::Grudge(a, hold);
 					}
 				}
 				return true;

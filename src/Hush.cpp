@@ -27,6 +27,7 @@
 #include "Config.h"
 #include "EspIds.h"
 #include "Contracts.h"
+#include "Plant.h"
 #include "Justice.h"
 #include "Law.h"
 #include "Util.h"
@@ -128,6 +129,7 @@ namespace Hush
 		RE::TESGlobal*       g_guardBounty = nullptr;
 		RE::TESGlobal*       g_interview = nullptr;
 		RE::TESGlobal*       g_turnIn = nullptr;
+		RE::TESGlobal*       g_canTell = nullptr;
 		struct Action
 		{
 			RE::FormID info;
@@ -910,6 +912,9 @@ namespace Hush
 			if (g_interview) {
 				g_interview->value = Contracts::CanInterview() ? 1.0f : 0.0f;
 			}
+			if (g_canTell) {
+				g_canTell->value = Plant::CanTell() ? 1.0f : 0.0f;
+			}
 			if (g_turnIn) {
 				g_turnIn->value = Contracts::CanTurnIn() ? 1.0f : 0.0f;
 			}
@@ -1041,6 +1046,8 @@ namespace Hush
 				Contracts::TurnIn(a);
 			} else if (a_what == 5) {
 				Contracts::Interview(a);
+			} else if (a_what == 6) {
+				Plant::Tell(a);
 			} else {
 				std::lock_guard lk(g_mtx);
 				Witness*        w = nullptr;
@@ -1253,8 +1260,10 @@ namespace Hush
 		g_gold = RE::TESForm::LookupByID<RE::TESBoundObject>(EspIds::kGold);
 		g_interview = local(EspIds::kInterview) ? local(EspIds::kInterview)->As<RE::TESGlobal>() : nullptr;
 		g_turnIn = local(EspIds::kTurnIn) ? local(EspIds::kTurnIn)->As<RE::TESGlobal>() : nullptr;
+		g_canTell = local(EspIds::kCanTell) ? local(EspIds::kCanTell)->As<RE::TESGlobal>() : nullptr;
 		g_actions = { { id(EspIds::kInfoCharm1), 0 }, { id(EspIds::kInfoThreat1), 1 }, { id(EspIds::kInfoNews1), 2 },
-			{ id(EspIds::kInfoBounts1), 3 }, { id(EspIds::kInfoTurnIn1), 4 }, { id(EspIds::kInfoAsk1), 5 } };
+			{ id(EspIds::kInfoBounts1), 3 }, { id(EspIds::kInfoTurnIn1), 4 }, { id(EspIds::kInfoAsk1), 5 },
+			{ id(EspIds::kInfoTell1), 6 } };
 		g_guards = RE::TESForm::LookupByID<RE::TESFaction>(EspIds::kGuardFaction);
 		g_ready = g_faction && g_price && g_glow && g_topicPay && g_topicBroke && g_gold && g_infoPay[0] && g_infoPay[1] &&
 		          g_infoReport[0] && g_infoReport[1] && g_topicBounty && g_guardBounty && g_infoBounty;

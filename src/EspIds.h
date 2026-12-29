@@ -18,6 +18,8 @@ namespace EspIds
 	inline constexpr RE::FormID kScrap = 0x80C;
 	inline constexpr RE::FormID kBundle = 0x80D;
 	inline constexpr RE::FormID kPoster = 0x80E;
+	inline constexpr RE::FormID kCanTell = 0x84A;
+	inline constexpr RE::FormID kLetter = 0x84B;
 	inline constexpr RE::FormID kTopicPay = 0x811;
 	inline constexpr RE::FormID kTopicBroke = 0x812;
 	inline constexpr RE::FormID kTopicRefuse = 0x813;
@@ -28,6 +30,7 @@ namespace EspIds
 	inline constexpr RE::FormID kTopicBounts = 0x818;
 	inline constexpr RE::FormID kTopicTurnin = 0x819;
 	inline constexpr RE::FormID kTopicAsk = 0x81A;
+	inline constexpr RE::FormID kTopicTell = 0x81B;
 	inline constexpr RE::FormID kInfoPay1 = 0x833;
 	inline constexpr RE::FormID kInfoPay2 = 0x834;
 	inline constexpr RE::FormID kInfoBroke1 = 0x835;
@@ -39,6 +42,7 @@ namespace EspIds
 	inline constexpr RE::FormID kInfoBounts1 = 0x83B;
 	inline constexpr RE::FormID kInfoTurnIn1 = 0x83C;
 	inline constexpr RE::FormID kInfoAsk1 = 0x83D;
+	inline constexpr RE::FormID kInfoTell1 = 0x83E;
 	inline constexpr RE::FormID kBountyQuest = 0x840;  // and the next two
 	inline constexpr RE::FormID kNotice = 0x843;  // + slot * 2, + 1 for dead or alive
 	inline constexpr RE::FormID kCourierQuest = 0x849;

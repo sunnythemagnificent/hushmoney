@@ -40,7 +40,8 @@ GOLD_GRADIENT = "Effects\\Gradients\\GradTurnMagic.dds"   # Turn Undead's golden
 # ---- our FormIDs (stable: voice files are named after the INFO ids, so never renumber; add new ones at the end)
 IDS = {"Quest": 0x800, "Price": 0x801, "Faction": 0x802, "Glow": 0x803, "GuardBounty": 0x804,
        "Interview": 0x805, "TurnIn": 0x806, "Sack": 0x807, "NoHead": 0x808, "NoHeadAA": 0x809, "NoHeadKhajiitAA": 0x80A,
-       "NoHeadArgonianAA": 0x80B, "Scrap": 0x80C, "Bundle": 0x80D, "Poster": 0x80E}
+       "NoHeadArgonianAA": 0x80B, "Scrap": 0x80C, "Bundle": 0x80D, "Poster": 0x80E,
+       "CanTell": 0x84A, "Letter": 0x84B}
 TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Broke's with the price)
     ("pay", "HM_Pay", "top", "Here's the gold. You didn't see anything."),
     ("broke", "HM_Broke", "top", "I don't have that much on me."),
@@ -52,11 +53,12 @@ TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Br
     ("bounts", "HM_Bounts", "top", "Any bounties going?"),
     ("turnin", "HM_TurnIn", "top", "I've brought in your bounty."),
     ("ask", "HM_Ask", "top", "Did you see anything strange lately?"),
+    ("tell", "HM_Tell", "top", "I saw who did it. Search them."),
 ]
 TOPIC_ID = {"pay": 0x811, "broke": 0x812, "refuse": 0x813, "bounty": 0x814,
-            "charm": 0x815, "threat": 0x816, "news": 0x817, "bounts": 0x818, "turnin": 0x819, "ask": 0x81A}  # (0x810: HM_Hello, dropped)
+            "charm": 0x815, "threat": 0x816, "news": 0x817, "bounts": 0x818, "turnin": 0x819, "ask": 0x81A, "tell": 0x81B}  # (0x810: HM_Hello, dropped)
 BRANCH_ID = {"pay": 0x821, "broke": 0x822, "refuse": 0x823, "bounty": 0x824,
-             "charm": 0x825, "threat": 0x826, "news": 0x827, "bounts": 0x828, "turnin": 0x829, "ask": 0x82A}
+             "charm": 0x825, "threat": 0x826, "news": 0x827, "bounts": 0x828, "turnin": 0x829, "ask": 0x82A, "tell": 0x82B}
 
 # INFOs: key, topic, flags, the NPC's line, emotion (type, value), seconds of silence for its voice file
 #   emotion: 0 Neutral 1 Anger 2 Disgust 3 Fear 4 Sad 5 Happy 6 Surprise
@@ -73,9 +75,10 @@ INFOS = [
     ("Bounts1", "bounts", GOODBYE, "Take a look.", (0, 50), 2.0),
     ("TurnIn1", "turnin", GOODBYE, "Good work. Here's what it's worth.", (5, 40), 2.6),
     ("Ask1", "ask", GOODBYE, "Let me think.", (0, 50), 2.0),
+    ("Tell1", "tell", GOODBYE, "Did you now? Show me.", (0, 50), 2.2),
 ]
 INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bounty1": 0x837,
-           "Charm1": 0x838, "Threat1": 0x839, "News1": 0x83A, "Bounts1": 0x83B, "TurnIn1": 0x83C, "Ask1": 0x83D}   # (0x830-0x832: the greetings, dropped)
+           "Charm1": 0x838, "Threat1": 0x839, "News1": 0x83A, "Bounts1": 0x83B, "TurnIn1": 0x83C, "Ask1": 0x83D, "Tell1": 0x83E}   # (0x830-0x832: the greetings, dropped)
 
 
 def fid(local): return M | local
@@ -141,7 +144,7 @@ def flag(name):   # a global the DLL sets to 1 while the topic applies
 
 
 CONDITIONS = {"charm": witness(), "threat": witness(), "news": guard(), "bounts": guard(), "turnin": guard() + flag("TurnIn"),
-              "ask": flag("Interview"), "pay": witness() + gold(GE), "broke": witness() + gold(LT), "refuse": witness(), "bounty": guard() + bounty_gold()}
+              "ask": flag("Interview"), "tell": guard() + flag("CanTell"), "pay": witness() + gold(GE), "broke": witness() + gold(LT), "refuse": witness(), "bounty": guard() + bounty_gold()}
 
 
 # ================================================================== the records
@@ -276,6 +279,15 @@ def courier_quest():   # the marker that leads to a murder's dispatch rider
     return record("QUST", fid(COURIER_QUEST), p)
 
 
+def letter():   # carried by the blades someone you jailed has hired
+    text = ("<font face='$HandwrittenFont'>\nYou know the face. I sat in a cell for something that was theirs, "
+            "and I know who put it on me.\n\nHalf now. The rest when they've been made sorry.</font>")
+    p = (sub("EDID", zstr("HM_Letter")) + sub("OBND", b"\0" * 12) + sub("FULL", zstr("A Letter")) +
+         sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DESC", zstr(text)) +
+         sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("CNAM", zstr("")))
+    return record("BOOK", fid(IDS["Letter"]), p)
+
+
 def notice(slot, dead):
     terms = ("Dead or alive. Bring them, or their head, to any hold guard.\nReward: 800 gold." if dead else
              "Wanted alive, to stand trial. Bring them to any hold guard.\nReward: 500 gold, half if they die.")
@@ -342,11 +354,11 @@ def build(life_detected):
     global COUNT
     COUNT = 0
     armor, addons = headless()
-    globs = price_global() + guard_bounty_global() + flag_global("Interview", "HM_Interview") + flag_global("TurnIn", "HM_CanTurnIn")
+    globs = price_global() + guard_bounty_global() + flag_global("Interview", "HM_Interview") + flag_global("TurnIn", "HM_CanTurnIn") + flag_global("CanTell", "HM_CanTell")
     body = (group("GLOB", globs) + group("FACT", faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack() + clue_item("Scrap", "HM_Scrap", "Torn Scrap", 0) +
                                                                           clue_item("Bundle", "HM_Bundle", "Bundle of Stolen Goods", 75)) +
             group("ACTI", poster()) +
-            group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True))) +
+            group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True)) + letter()) +
             group("ARMA", addons) + group("ARMO", armor) +
             group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS)) + courier_quest()) + group("DLBR", branches()))
     top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), NOTICE + BOUNTY_SLOTS * 2 - 1, COURIER_QUEST])
@@ -379,7 +391,7 @@ def write_ids():
         f"\tinline constexpr RE::FormID kGlow = 0x{IDS['Glow']:X};",
         f"\tinline constexpr RE::FormID kGuardBounty = 0x{IDS['GuardBounty']:X};",
     ]
-    for k in ("Interview", "TurnIn", "Sack", "NoHead", "Scrap", "Bundle", "Poster"):
+    for k in ("Interview", "TurnIn", "Sack", "NoHead", "Scrap", "Bundle", "Poster", "CanTell", "Letter"):
         lines.append(f"\tinline constexpr RE::FormID k{k} = 0x{IDS[k]:X};")
     for k, edid, *_ in TOPICS:
         lines.append(f"\tinline constexpr RE::FormID kTopic{k.capitalize()} = 0x{TOPIC_ID[k]:X};")

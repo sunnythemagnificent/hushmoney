@@ -123,6 +123,20 @@ namespace Law
 		std::uint32_t known = 0;  // a witness knows you by name
 	};
 
+	struct Plant  // something from a case, slipped into someone's pocket
+	{
+		RE::FormID    actor = 0;
+		std::uint32_t caseId = 0;
+		RE::FormID    item = 0;
+	};
+
+	struct Grudge  // someone you got jailed, saving up
+	{
+		RE::FormID actor = 0;
+		RE::FormID hold = 0;
+		float      due = 0.0f;
+	};
+
 	struct State
 	{
 		std::vector<Case>     cases;
@@ -143,6 +157,8 @@ namespace Law
 		float                 oddDay = -10.0f;
 		float                 nextNotice = 0.0f;
 		RE::FormID            heimskrSpot = 0;  // where he preaches
+		std::vector<Plant>    plants;
+		std::vector<Grudge>   grudges;
 	};
 
 	State& Get();

@@ -7,6 +7,7 @@
 #include "Law.h"
 
 #include "Courier.h"
+#include "Plant.h"
 #include "Config.h"
 #include "Contracts.h"
 #include "Justice.h"
@@ -20,7 +21,7 @@ namespace Law
 	namespace
 	{
 		constexpr std::uint32_t kRec = 'LAWS';
-		constexpr std::uint32_t kVersion = 5;
+		constexpr std::uint32_t kVersion = 6;
 
 		// crime factions
 		constexpr RE::FormID kWhiterun = 0x000267EA, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kRift = 0x0002816B,
@@ -610,6 +611,10 @@ namespace Law
 					io.Form(c.courier); io(c.courierState); io(c.courierDue); io(c.courierLeg);
 				}
 			}
+			if (io.version >= 6) {
+				List(io, s.plants, [&](Plant& p) { io.Form(p.actor); io(p.caseId); io.Form(p.item); });
+				List(io, s.grudges, [&](Grudge& g) { io.Form(g.actor); io.Form(g.hold); io(g.due); });
+			}
 			if (io.version >= 4) {
 				io.Form(s.heimskrSpot);
 			}
@@ -943,6 +948,7 @@ namespace Law
 		Watch::OnDataLoaded();
 		Notices::OnDataLoaded();
 		Courier::OnDataLoaded();
+		::Plant::OnDataLoaded();
 	}
 
 	void Update(float a_delta)
@@ -972,6 +978,7 @@ namespace Law
 		Posters::Update(now);
 		Notices::Update(now);
 		Courier::Update(now);
+		::Plant::Update(now);
 		g_tick = 0.0f;
 	}
 
@@ -1002,5 +1009,6 @@ namespace Law
 		g_approach = 0.0f;
 		Watch::Revert();
 		Courier::Revert();
+		::Plant::Revert();
 	}
 }

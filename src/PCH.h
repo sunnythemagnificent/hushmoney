@@ -15,6 +15,7 @@
 #include <cmath>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
