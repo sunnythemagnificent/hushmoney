@@ -1,7 +1,7 @@
 // Crime and law layer on Hush Money. GPL-3.0 (LICENSE.txt).
 //
 // Sentences: the guards' "off to jail" is Faction.SendPlayerToJail; we bind our own over it (as Fines.cpp does for
-// paying) to offer labour or, in Riften, a Guild rescue first. Longer for elves and Argonians in Windhelm.
+// paying) to offer labour or, in Riften, a Guild rescue first. Longer for Dunmer, Altmer and Argonians in Windhelm.
 #include "Justice.h"
 #include "Config.h"
 #include "Hush.h"
@@ -199,7 +199,7 @@ namespace Justice
 				if (Config::Get().holdBias && hold == kEastmarch) {
 					auto* race = player->GetRace();
 					const auto r = race ? race->GetFormID() : 0;
-					if (r == 0x13740 || r == 0x13742 || r == 0x13743 || r == 0x13749) {
+					if (r == 0x13740 || r == 0x13742 || r == 0x13743) {
 						length *= 1.5f;
 						Util::Notify("Windhelm gives your kind a longer sentence.");
 					}

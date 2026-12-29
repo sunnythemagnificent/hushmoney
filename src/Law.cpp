@@ -25,8 +25,7 @@ namespace Law
 							 kReach = 0x0002816C, kHjaalmarch = 0x0002816D, kPale = 0x0002816E, kWinterhold = 0x0002816F,
 							 kFalkreath = 0x00028170;
 		// races
-		constexpr RE::FormID kArgonian = 0x013740, kHighElf = 0x013743, kDarkElf = 0x013742, kKhajiit = 0x013745, kNord = 0x013746,
-							 kWoodElf = 0x013749;
+		constexpr RE::FormID kArgonian = 0x013740, kHighElf = 0x013743, kDarkElf = 0x013742, kKhajiit = 0x013745, kNord = 0x013746;
 		constexpr RE::FormID kImperialSide = 0x0002BF9A, kStormcloakSide = 0x0002BF9B;
 		constexpr RE::FormID kThievesGuild = 0x00029DA9, kCollege = 0x0001F258, kVampire = 0x000A82BB;
 		constexpr RE::FormID kThaneQuest = 0x00087E24;  // FavorJarlsMakeFriends
@@ -671,7 +670,7 @@ namespace Law
 		auto*            player = RE::PlayerCharacter::GetSingleton();
 		auto*            race = player->GetRace();
 		const RE::FormID r = race ? race->GetFormID() : 0;
-		const bool       elf = r == kDarkElf || r == kWoodElf || r == kHighElf;
+		const bool       elf = r == kDarkElf || r == kHighElf;
 		auto*            vampire = RE::TESForm::LookupByID<RE::BGSKeyword>(kVampire);
 		const bool       isVampire = race && vampire && race->HasKeyword(vampire);
 		float            bias = 1.0f;

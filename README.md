@@ -35,7 +35,7 @@ Built on top of Hush Money; each part can be switched off under `[Law]` in `Hush
 - **Also noticed**: attacks and killings no guard saw, valuables taken unseen, creeping about indoors, opening graves in Falkreath.
 - **Descriptions** cover clothes, face, race, sex and drawn weapon; an illusion effect hides your face.
 - **Holds** differ by race, war side, who holds the hold, College, vampirism and summoning, and Thane status. Word of serious crimes reaches other holds. Cold murders can reopen. In Riften the Guild can lose a file.
-- **Sentences**: serve or work (smaller skill loss, a cellmate's tip), longer for murder, repeat offences and for elves and Argonians in Windhelm, shorter for a Thane. The Guild's rescue costs a Delvin or Vex job. Solitude takes extra gold.
+- **Sentences**: serve or work (smaller skill loss, a cellmate's tip), longer for murder, repeat offences and for Dark Elves, High Elves and Argonians in Windhelm, shorter for a Thane. The Guild's rescue costs a Delvin or Vex job. Solitude takes extra gold.
 - **Wrongful accusations**: a dropped scrap, witnesses, and a culprit carrying the goods.
 - **Talos**: praying at a shrine can get you arrested by the Thalmor. While the Empire holds a city during the war, anyone there may turn you in; otherwise only if a Thalmor sees. Heimskr is let go once the war ends.
 - **Notices**: guards, wanted posters near guards and innkeepers, and a Missives board.
