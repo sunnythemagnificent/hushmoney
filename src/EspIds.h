@@ -70,11 +70,11 @@ namespace EspIds
 	inline constexpr RE::FormID kInfoQnamec1 = 0x878;
 	inline constexpr RE::FormID kInfoQnamed1 = 0x879;
 	inline constexpr RE::FormID kInfoQnamee1 = 0x87A;
-	inline constexpr RE::FormID kBountyQuest = 0x840;  // and the next two
-	inline constexpr RE::FormID kNotice = 0x843;  // + slot * 2, + 1 for dead or alive
+	inline constexpr RE::FormID kBountyQuests[] = { 0x840, 0x841, 0x842, 0x890, 0x891, 0x892 };
+	inline constexpr RE::FormID kNotices[] = { 0x843, 0x844, 0x845, 0x846, 0x847, 0x848, 0x893, 0x894, 0x895, 0x896, 0x897, 0x898 };  // per slot: alive, dead or alive
 	inline constexpr RE::FormID kCourierQuest = 0x849;
 	inline constexpr RE::FormID kWitnessQuest = 0x882;
-	inline constexpr int kBountySlots = 3;
+	inline constexpr int kBountySlots = 6;
 
 	// Skyrim.esm
 	inline constexpr RE::FormID kGold = 0x00000F;  // Gold001

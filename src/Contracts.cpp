@@ -95,13 +95,57 @@ namespace Contracts
 			return fmt::format("{} the {}", kNames[Util::Roll(0, static_cast<int>(std::size(kNames)) - 1)], a_title);
 		}
 
+		enum Sort : int
+		{
+			kThief,
+			kBrawler,  // assault
+			kKiller
+		};
+
+		std::int32_t Pay(int a_sort) { return a_sort == kThief ? kThiefPay : a_sort == kBrawler ? kAssaultPay : kMurderPay; }
+
+		// three thieves are always wanted; someone worse only now and then, each kind resting a while after
+		void Refresh()
+		{
+			auto&      s = Law::Get();
+			const auto now = Util::Days();
+			for (int tries = 0; s.thieves.size() < 3 && tries < 20; ++tries) {
+				auto name = Name("Thief");
+				if (std::find(s.thieves.begin(), s.thieves.end(), name) == s.thieves.end()) {
+					s.thieves.push_back(std::move(name));
+				}
+			}
+			if (s.violent && now > s.violentUntil) {
+				s.violent = 0;  // nobody took it up
+			}
+			if (s.violent || now < s.violentRoll) {
+				return;
+			}
+			s.violentRoll = now + 0.5f;
+			std::vector<int> ready;
+			if (now >= s.nextAssault) {
+				ready.push_back(kBrawler);
+			}
+			if (now >= s.nextMurder) {
+				ready.push_back(kKiller);
+			}
+			if (ready.empty() || Util::Roll(0, 99) >= 40) {
+				return;
+			}
+			const int sort = ready[Util::Roll(0, static_cast<int>(ready.size()) - 1)];
+			s.violent = static_cast<std::uint32_t>(sort);
+			s.violentName = Name(sort == kBrawler ? "Brawler" : "Murderer");
+			s.violentUntil = now + 2.0f;
+			(sort == kBrawler ? s.nextAssault : s.nextMurder) =
+				now + static_cast<float>(sort == kBrawler ? Config::Get().assaultCooldown : Config::Get().murderCooldown);
+		}
+
 		// spawns the target and opens the bounty's quest; a_posted: on a board, not yet taken
-		bool Take(RE::FormID a_hold, bool a_alive, bool a_posted)
+		bool Take(RE::FormID a_hold, int a_sort, const std::string& a_name, bool a_posted)
 		{
 			const int slot = Notices::FreeSlot();
 			auto*     where = slot ? Hideout() : nullptr;
-			const auto name = Name(a_alive ? "Thief" : "Murderer");
-			auto*      target = where ? Spawn(name, where) : nullptr;
+			auto*     target = where ? Spawn(a_name, where) : nullptr;
 			spdlog::info("Bounty asked for: slot {}, hideout {}, target {}", slot, where ? where->GetName() : "none", target != nullptr);
 			if (!target) {
 				return false;
@@ -109,16 +153,31 @@ namespace Contracts
 			Law::Contract c;
 			c.target = target->GetFormID();
 			c.hold = a_hold;
-			c.alive = a_alive ? 1 : 0;
-			c.reward = a_alive ? 500 : 800;
-			c.title = name;
+			c.alive = a_sort == kKiller ? 0 : 1;
+			c.reward = Pay(a_sort);
+			c.title = a_name;
 			c.slot = static_cast<std::uint32_t>(slot);
 			c.done = a_posted ? 4 : 0;
 			c.posted = Util::Days();
 			Notices::Start(c, target, where);
 			Law::Get().contracts.push_back(c);
 			if (!a_posted) {
-				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.", name, where->GetName()));
+				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.", a_name, where->GetName()));
+			}
+			return true;
+		}
+
+		// takes one off the list of who's wanted
+		bool TakeWanted(RE::FormID a_hold, int a_sort, const std::string& a_name, bool a_posted)
+		{
+			if (!Take(a_hold, a_sort, a_name, a_posted)) {
+				return false;
+			}
+			auto& s = Law::Get();
+			if (a_sort == kThief) {
+				std::erase(s.thieves, a_name);
+			} else {
+				s.violent = 0;
 			}
 			return true;
 		}
@@ -421,62 +480,135 @@ namespace Contracts
 		// the Missives board, when the mod is there: reading it shows the crime notices too
 		void Offer(RE::FormID a_hold)
 		{
-			const auto& all = Law::Get().contracts;
-			const bool  posted = std::any_of(all.begin(), all.end(), [](const Law::Contract& c) { return c.done == 4; });
-			if (!Notices::FreeSlot() && !posted) {
-				Util::Notify("\"Finish the ones you have first.\"");
-				return;
+			Refresh();
+			struct Choice
+			{
+				RE::FormID  posted = 0;  // already on a board
+				int         sort = kThief;
+				std::string name;
+			};
+			auto&                    law = Law::Get();
+			std::vector<Choice>      choices;
+			std::vector<std::string> rows;
+			const auto               add = [&](RE::FormID a_posted, int a_sort, const std::string& a_name) {
+				choices.push_back({ a_posted, a_sort, a_name });
+				rows.push_back(a_sort == kKiller ? fmt::format("{}, dead or alive ({} gold)", a_name, Pay(a_sort)) :
+				                                   fmt::format("{}, wanted alive ({} gold, half if dead)", a_name, Pay(a_sort)));
+			};
+			int thieves = 0;
+			for (const auto& c : law.contracts) {
+				if (c.done == 4) {
+					const int sort = c.reward == kThiefPay ? kThief : c.reward == kAssaultPay ? kBrawler : kKiller;
+					add(c.target, sort, c.title);
+					thieves += sort == kThief ? 1 : 0;
+				}
 			}
-			Util::Ask("Which one will you take?", { "A thief, wanted alive (500 gold, half if dead)", "A murderer, dead or alive (800 gold)", "Not today" },
-				[a_hold](int i) {
-					if (i != 0 && i != 1) {
-						return;
-					}
-					// the same bounty already posted on a board is simply taken up
+			for (const auto& name : law.thieves) {
+				if (thieves++ < 3) {
+					add(0, kThief, name);
+				}
+			}
+			if (law.violent) {
+				add(0, static_cast<int>(law.violent), law.violentName);
+			}
+			rows.push_back("Not today");
+			Util::Ask("Which one will you take?", rows, [a_hold, choices](int i) {
+				if (i < 0 || i >= static_cast<int>(choices.size())) {
+					return;
+				}
+				const auto& pick = choices[i];
+				if (pick.posted) {
 					for (auto& c : Law::Get().contracts) {
-						if (c.done == 4 && (c.alive != 0) == (i == 0)) {
+						if (c.done == 4 && c.target == pick.posted) {
 							c.done = 0;
 							Util::Notify(fmt::format("Bounty taken: {}.", c.title));
-							return;
 						}
 					}
-					if (!Take(a_hold, i == 0, false)) {
-						Util::Notify("\"Nothing like that just now.\"");
-					}
-				}, "Bounties");
+				} else if (!Notices::FreeSlot()) {
+					Util::Notify("\"Finish the ones you have first.\"");
+				} else if (!TakeWanted(a_hold, pick.sort, pick.name, false)) {
+					Util::Notify("\"Nothing like that just now.\"");
+				}
+			}, "Bounties");
 		}
 
 		std::string CrimeNews()
 		{
-			auto*       player = RE::PlayerCharacter::GetSingleton();
-			std::string text;
-			int         shown = 0;
-			for (auto it = Law::Get().cases.rbegin(); it != Law::Get().cases.rend() && shown < 4; ++it) {
+			auto*                    player = RE::PlayerCharacter::GetSingleton();
+			std::vector<std::string> lines;
+			for (auto it = Law::Get().cases.rbegin(); it != Law::Get().cases.rend() && lines.size() < 4; ++it) {
 				const auto& c = *it;
 				if (c.stage == Law::Stage::kClosed || c.stage == Law::Stage::kCold) {
 					continue;
 				}
+				// some crimes belong to no hold (other peoples' own law): leave the name off those
+				std::string hold = Law::HoldName(c.hold);
+				if (hold == "the hold") {
+					hold.clear();
+				}
+				const auto  lead = hold.empty() ? std::string() : hold + ". ";
+				std::string line;
 				// three levels: reported, the suspect described, wanted by name
 				if (c.stage == Law::Stage::kWanted) {
-					text += fmt::format("WANTED in {}. {}, for {}. Last seen {}.\n\n", Law::HoldName(c.hold), Util::NameOf(player),
+					line = fmt::format("WANTED{}. {}, for {}. Last seen {}.", hold.empty() ? "" : " in " + hold, Util::NameOf(player),
 						Law::Headline(c), Law::Describe(c.looks));
 				} else if (c.stage == Law::Stage::kSuspect) {
-					text += fmt::format("{}. Guards are looking into the {}. They want to question {}.\n\n", Law::HoldName(c.hold),
-						Law::Headline(c), Law::Describe(c.looks));
+					line = fmt::format("{}Guards are looking into the {}. They want to question {}.", lead, Law::Headline(c),
+						Law::Describe(c.looks));
 				} else {
-					text += fmt::format("{}. A witness has reported the {}, and the guards are investigating.\n\n", Law::HoldName(c.hold),
-						Law::Headline(c));
+					line = fmt::format("{}A witness has reported the {}, and the guards are investigating.", lead, Law::Headline(c));
 				}
-				++shown;
+				// (two killings in one place read the same: once is enough)
+				if (std::find(lines.begin(), lines.end(), line) == lines.end()) {
+					lines.push_back(std::move(line));
+				}
+			}
+			std::string text;
+			for (const auto& line : lines) {
+				text += line + "\n\n";
 			}
 			return text.empty() ? "Nothing new to report. It's been quiet lately." : text;
 		}
 
-		void Board()  // the crime notices; the bounties are papers inside
+		RE::FormID g_reopened = 0;  // a board we opened again ourselves: no second question
+
+		void CloseBoard()
 		{
-			if (Config::Get().announcements && !Law::Get().cases.empty()) {
-				Util::Ask(CrimeNews(), { "Close" }, [](int) {}, "Crime notices");
+			if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
+				queue->AddMessage(RE::ContainerMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide, nullptr);
 			}
+		}
+
+		void OpenBoard(RE::FormID a_board)
+		{
+			auto* board = RE::TESForm::LookupByID<RE::TESObjectREFR>(a_board);
+			auto* ui = RE::UI::GetSingleton();
+			if (board && ui && !ui->IsMenuOpen(RE::ContainerMenu::MENU_NAME)) {
+				g_reopened = a_board;
+				board->ActivateRef(RE::PlayerCharacter::GetSingleton(), 0, nullptr, 1, false);
+			}
+		}
+
+		// a board holds the missives; the crime notices are the other thing to read there
+		void Board(RE::FormID a_board)
+		{
+			if (!Config::Get().announcements || Law::Get().cases.empty()) {
+				return;
+			}
+			Util::Ask("What will you read?", { "The missives", "The crime notices", "Step away" }, [a_board](int i) {
+				if (i == 0) {
+					OpenBoard(a_board);
+					return;
+				}
+				CloseBoard();
+				if (i == 1) {
+					Util::Ask(CrimeNews(), { "Look at the missives", "Close" }, [a_board](int next) {
+						if (next == 0) {
+							OpenBoard(a_board);
+						}
+					}, "Crime notices");
+				}
+			}, "Notice board");
 		}
 
 		class BoardSink : public RE::BSTEventSink<RE::TESActivateEvent>
@@ -492,17 +624,33 @@ namespace Contracts
 				const char* name = base ? base->GetName() : nullptr;
 				if (file && name && std::string_view(file->GetFilename()).find("Missives") != std::string_view::npos &&
 					std::string_view(name).find("Board") != std::string_view::npos) {
-					SKSE::GetTaskInterface()->AddTask([] { Board(); });
+					const auto id = a_event->objectActivated->GetFormID();
+					SKSE::GetTaskInterface()->AddTask([id] {
+						if (g_reopened == id) {
+							g_reopened = 0;
+							return;
+						}
+						Board(id);
+					});
 				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
 		};
 	}
 
-	void Post(RE::FormID a_hold, bool a_alive)
+	void Post(RE::FormID a_hold, bool a_violent)
 	{
-		if (Config::Get().bounties) {
-			Take(a_hold, a_alive, true);
+		if (!Config::Get().bounties) {
+			return;
+		}
+		Refresh();
+		const auto& law = Law::Get();
+		if (a_violent) {
+			if (law.violent) {
+				TakeWanted(a_hold, static_cast<int>(law.violent), std::string(law.violentName), true);
+			}
+		} else if (!law.thieves.empty()) {
+			TakeWanted(a_hold, kThief, std::string(law.thieves.front()), true);
 		}
 	}
 

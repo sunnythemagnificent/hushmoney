@@ -284,9 +284,19 @@ def poster():   # a wanted poster the DLL pins to a wall (model borrowed from a 
 
 # ---- bounties: three journal quests (one per bounty you can hold) and the notes the DLL posts on a Missives board.
 # The DLL starts a quest and forces its aliases; nothing fills by itself and there are no scripts.
-BOUNTY_SLOTS = 3
+BOUNTY_SLOTS = 6
 BOUNTY_QUEST = 0x840   # 0x840-0x842
 NOTICE = 0x843         # 0x843-0x848: per slot, alive then dead-or-alive
+
+
+def bounty_id(slot):   # (the first three keep the FormIDs they had; the rest were added after the witness quest)
+    return BOUNTY_QUEST + slot if slot < 3 else 0x890 + slot - 3
+
+
+def notice_id(slot, dead):
+    return (NOTICE + slot * 2 if slot < 3 else 0x893 + (slot - 3) * 2) + (1 if dead else 0)
+
+
 OPTIONAL, ALLOW_REUSE, ALLOW_DEAD, STORE_TEXT, USES_TEXT = 0x2, 0x8, 0x10, 0x100, 0x4000
 
 
@@ -307,7 +317,7 @@ def bounty_quest(slot):
     p += ref_alias(0, "Target", OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT)
     p += ref_alias(1, "Note", OPTIONAL | ALLOW_REUSE | STORE_TEXT | USES_TEXT)
     p += sub("ALLS", u32(2)) + sub("ALID", zstr("Place")) + sub("FNAM", u32(OPTIONAL | ALLOW_REUSE | STORE_TEXT)) + sub("ALED", b"")
-    return record("QUST", fid(BOUNTY_QUEST + slot), p)
+    return record("QUST", fid(bounty_id(slot)), p)
 
 
 COURIER_QUEST = 0x849
@@ -370,13 +380,13 @@ def letters():
 
 def notice(slot, dead):
     terms = ("Dead or alive. Bring them, or their head, to any hold guard.\nReward: 800 gold." if dead else
-             "Wanted alive, to stand trial. Bring them to any hold guard.\nReward: 500 gold, half if they die.")
+             "Wanted alive, to stand trial. Bring them to any hold guard.\nHalf pay if they die.")
     text = ("<font face='$HandwrittenFont'>\nBOUNTY\n\n<Alias=Target>\nlast seen at <Alias=Place>\n\n" + terms +
             "\n\nTake this notice to accept.</font>")
     p = (sub("EDID", zstr(f"HM_Notice{slot + 1}{'Dead' if dead else 'Alive'}")) + sub("OBND", b"\0" * 12) +
          sub("FULL", zstr("Bounty Notice")) + sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DESC", zstr(text)) +
          sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("CNAM", zstr("")))
-    return record("BOOK", fid(NOTICE + slot * 2 + (1 if dead else 0)), p)
+    return record("BOOK", fid(notice_id(slot, dead)), p)
 
 
 # the neck stump left when the head goes in the sack: the game's own decapitation meshes, worn over head and hair
@@ -441,7 +451,7 @@ def build(life_detected):
             group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True)) + letters()) +
             group("ARMA", addons) + group("ARMO", armor) +
             group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS)) + courier_quest() + witness_quest()) + group("DLBR", branches()))
-    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), NOTICE + BOUNTY_SLOTS * 2 - 1, COURIER_QUEST, WITNESS_QUEST])
+    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), notice_id(BOUNTY_SLOTS - 1, True), COURIER_QUEST, WITNESS_QUEST])
     hedr = struct.pack("<fiI", 1.70, COUNT, top_id + 1)
     tes4 = (sub("HEDR", hedr) + sub("CNAM", zstr("evodube")) +
             sub("SNAM", zstr("Hush Money: pay off the witness before they tell the guards")) +
@@ -477,8 +487,10 @@ def write_ids():
         lines.append(f"\tinline constexpr RE::FormID kTopic{k.capitalize()} = 0x{TOPIC_ID[k]:X};")
     for k, *_ in INFOS:
         lines.append(f"\tinline constexpr RE::FormID kInfo{k} = 0x{INFO_ID[k]:X};")
-    lines.append(f"\tinline constexpr RE::FormID kBountyQuest = 0x{BOUNTY_QUEST:X};  // and the next two")
-    lines.append(f"\tinline constexpr RE::FormID kNotice = 0x{NOTICE:X};  // + slot * 2, + 1 for dead or alive")
+    quests = ", ".join(f"0x{bounty_id(i):X}" for i in range(BOUNTY_SLOTS))
+    notes = ", ".join(f"0x{notice_id(i, d):X}" for i in range(BOUNTY_SLOTS) for d in (False, True))
+    lines.append(f"\tinline constexpr RE::FormID kBountyQuests[] = {{ {quests} }};")
+    lines.append(f"\tinline constexpr RE::FormID kNotices[] = {{ {notes} }};  // per slot: alive, dead or alive")
     lines.append(f"\tinline constexpr RE::FormID kCourierQuest = 0x{COURIER_QUEST:X};")
     lines.append(f"\tinline constexpr RE::FormID kWitnessQuest = 0x{WITNESS_QUEST:X};")
     lines.append(f"\tinline constexpr int kBountySlots = {BOUNTY_SLOTS};")

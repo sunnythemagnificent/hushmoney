@@ -163,6 +163,10 @@ namespace Law
 		std::vector<Grudge>   grudges;
 		std::vector<std::pair<RE::FormID, std::uint32_t>> murders;  // per hold
 		float                 faded = 0.0f;  // the day small bounties last wore down
+		std::vector<std::string> thieves;    // wanted thieves you can take on
+		std::string           violentName;   // someone worse, now and then
+		std::uint32_t         violent = 0;   // 0 none, 1 assault, 2 murder
+		float                 violentUntil = 0.0f, violentRoll = 0.0f, nextAssault = 0.0f, nextMurder = 0.0f;
 	};
 
 	State& Get();

@@ -8,7 +8,7 @@ namespace Notices
 	void OnDataLoaded();
 	void Update(float a_now);
 
-	int  FreeSlot();  // 1-3, or 0
+	int  FreeSlot();  // 1 to 6, or 0
 	void Start(Law::Contract& a_contract, RE::Actor* a_target, RE::BGSLocation* a_where);  // the quest behind a new bounty
 	void Finish(const Law::Contract& a_contract, bool a_paid);
 }

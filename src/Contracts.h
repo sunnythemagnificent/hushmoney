@@ -4,6 +4,8 @@
 
 namespace Contracts
 {
+	inline constexpr std::int32_t kThiefPay = 500, kAssaultPay = 650, kMurderPay = 800;
+
 	void OnDataLoaded();
 	void Update(float a_now);
 	void News(RE::Actor* a_guard);      // "Any news?"
@@ -13,5 +15,5 @@ namespace Contracts
 	void Interview(RE::Actor* a_who);   // "Did you see anything strange?"
 	bool CanInterview();
 	bool CanTurnIn();
-	void Post(RE::FormID a_hold, bool a_alive);  // a bounty for a board, not yet taken
+	void Post(RE::FormID a_hold, bool a_violent);  // a bounty for a board, not yet taken (violent: only if one is on offer)
 }

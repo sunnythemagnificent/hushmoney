@@ -47,6 +47,8 @@ namespace Config
 		bool fade = true;          // small bounties wear away
 		int  fadeMax = 200;
 		int  fadePerDay = 20;
+		int  assaultCooldown = 4;  // [Law] days between assault bounties on offer
+		int  murderCooldown = 7;   // ...and between murder bounties
 		int  escapeGold = 500;     // added for breaking out of jail
 		int  prices[9][7];         // your own price per hold and crime (-1: the game's)
 

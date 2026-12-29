@@ -160,6 +160,8 @@ namespace Menu
 			c |= UI::Checkbox("Crime notices", &v.announcements);
 			c |= UI::Checkbox("Bounties on criminals", &v.bounties);
 			c |= UI::Checkbox("Innkeepers offer bounties when asked about work", &v.innkeeperWork);
+			c |= UI::SliderInt("Days between assault bounties", &v.assaultCooldown, 1, 30);
+			c |= UI::SliderInt("Days between murder bounties", &v.murderCooldown, 1, 30);
 			c |= UI::Checkbox("Arrest for Talos worship", &v.talos);
 			c |= UI::SliderInt("Seconds to reach town", &v.townSeconds, 20, 600);
 			c |= UI::SliderInt("Cold case, petty (days)", &v.coldPetty, 1, 60);

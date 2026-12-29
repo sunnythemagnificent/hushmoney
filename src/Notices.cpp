@@ -169,7 +169,7 @@ namespace Notices
 	{
 		auto* dh = RE::TESDataHandler::GetSingleton();
 		for (int i = 0; i < EspIds::kBountySlots; ++i) {
-			g_quests[i] = dh->LookupForm<RE::TESQuest>(EspIds::kBountyQuest + i, EspIds::kPlugin);
+			g_quests[i] = dh->LookupForm<RE::TESQuest>(EspIds::kBountyQuests[i], EspIds::kPlugin);
 		}
 		// notices look like the game's own notes
 		RE::TESObjectBOOK* like = nullptr;
@@ -183,7 +183,7 @@ namespace Notices
 			}
 		}
 		for (int i = 0; i < EspIds::kBountySlots * 2; ++i) {
-			g_books[i] = dh->LookupForm<RE::TESObjectBOOK>(EspIds::kNotice + i, EspIds::kPlugin);
+			g_books[i] = dh->LookupForm<RE::TESObjectBOOK>(EspIds::kNotices[i], EspIds::kPlugin);
 			if (g_books[i] && like) {
 				g_books[i]->SetModel(like->GetModel());
 				g_books[i]->inventoryModel = like->inventoryModel;
@@ -282,19 +282,24 @@ namespace Notices
 			return;
 		}
 		if (a_now >= s.nextNotice) {
-			// once a day: one of each kind, leaving a slot for whatever a guard or innkeeper offers
-			for (const bool alive : { true, false }) {
-				int  posted = 0;
-				bool already = false;
-				for (const auto& c : s.contracts) {
-					if (c.done == 4) {
-						++posted;
-						already = already || (c.alive != 0) == alive;
-					}
+			// once a day: up to two thieves, and whatever worse is going; slots are left for guards and innkeepers
+			int  thieves = 0;
+			bool violent = false;
+			for (const auto& c : s.contracts) {
+				if (c.done == 4) {
+					thieves += c.reward == Contracts::kThiefPay ? 1 : 0;
+					violent = violent || c.reward != Contracts::kThiefPay;
 				}
-				if (!already && posted < 2 && FreeSlot() != 0) {
-					Contracts::Post(s.hold, alive);
-				}
+			}
+			const auto room = [] {
+				const auto& all = Law::Get().contracts;
+				return EspIds::kBountySlots - static_cast<int>(all.size()) > 2;
+			};
+			for (int n = thieves; n < 2 && room(); ++n) {
+				Contracts::Post(s.hold, false);
+			}
+			if (!violent && room()) {
+				Contracts::Post(s.hold, true);
 			}
 			// try again shortly if nothing could be made
 			const bool any = std::any_of(s.contracts.begin(), s.contracts.end(), [](const Law::Contract& c) { return c.done == 4; });

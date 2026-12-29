@@ -48,6 +48,8 @@ namespace Config
 		g_s.coldPetty = std::clamp(ReadInt("Law", "ColdPetty", d.coldPetty), 1, 60);
 		g_s.coldSerious = std::clamp(ReadInt("Law", "ColdSerious", d.coldSerious), 1, 90);
 		g_s.coldMurder = std::clamp(ReadInt("Law", "ColdMurder", d.coldMurder), 1, 180);
+		g_s.assaultCooldown = std::clamp(ReadInt("Law", "AssaultCooldown", d.assaultCooldown), 1, 60);
+		g_s.murderCooldown = std::clamp(ReadInt("Law", "MurderCooldown", d.murderCooldown), 1, 60);
 		g_s.victimStatus = ReadBool("Prices", "VictimStatus", d.victimStatus);
 		g_s.repeatMurder = ReadBool("Prices", "RepeatMurder", d.repeatMurder);
 		g_s.fade = ReadBool("Prices", "Fade", d.fade);
@@ -94,6 +96,8 @@ namespace Config
 		Write("Law", "ColdPetty", std::to_string(g_s.coldPetty));
 		Write("Law", "ColdSerious", std::to_string(g_s.coldSerious));
 		Write("Law", "ColdMurder", std::to_string(g_s.coldMurder));
+		Write("Law", "AssaultCooldown", std::to_string(g_s.assaultCooldown));
+		Write("Law", "MurderCooldown", std::to_string(g_s.murderCooldown));
 		WriteBool("Prices", "VictimStatus", g_s.victimStatus);
 		WriteBool("Prices", "RepeatMurder", g_s.repeatMurder);
 		WriteBool("Prices", "Fade", g_s.fade);

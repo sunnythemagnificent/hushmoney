@@ -668,6 +668,8 @@ namespace Law
 			if (io.version >= 8) {
 				List(io, s.murders, [&](std::pair<RE::FormID, std::uint32_t>& m) { io.Form(m.first); io(m.second); });
 				io(s.faded);
+				List(io, s.thieves, [&](std::string& n) { io(n); });
+				io(s.violentName); io(s.violent); io(s.violentUntil); io(s.violentRoll); io(s.nextAssault); io(s.nextMurder);
 			}
 		}
 	}
@@ -1053,6 +1055,9 @@ namespace Law
 			Reader r{ a_intfc, a_version };
 			Fields(r, g_state);
 			spdlog::info("Loaded {} case(s), {} contract(s)", g_state.cases.size(), g_state.contracts.size());
+			for (const auto& c : g_state.cases) {
+				spdlog::info("  case {}: {} (crime faction {:08X}, stage {})", c.id, Headline(c), c.hold, static_cast<int>(c.stage));
+			}
 		}
 	}
 
