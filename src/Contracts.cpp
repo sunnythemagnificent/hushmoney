@@ -192,9 +192,9 @@ namespace Contracts
 				if (culprit) {
 					c.clues = (std::max)(c.clues, 2u);
 					auto* location = culprit->GetCurrentLocation();
-					Util::Ask(fmt::format("A torn scrap, dropped in a hurry. A scrawl reads: \"...{}... lie low at {}...\"", Util::NameOf(culprit),
+					Util::Ask(fmt::format("A torn scrap, dropped in a hurry. A scrawl reads, \"...{}... lie low at {}...\"", Util::NameOf(culprit),
 								  location && location->GetName() && *location->GetName() ? location->GetName() : "the camp"),
-						{ "Keep that in mind" }, [](int) {});
+						{ "Keep that in mind" }, [](int) {}, "A torn scrap");
 					return;
 				}
 			}
@@ -271,7 +271,7 @@ namespace Contracts
 								Util::Notify(fmt::format("{} is bound. Walk them to a guard to be paid.", x.title));
 							}
 						}
-					});
+					}, c.title);
 				}
 			}
 		}
@@ -293,7 +293,7 @@ namespace Contracts
 								t->StopCombat();
 								t->Disable();
 							}
-						});
+						}, Util::NameOf(a));
 				}
 			}
 		}
@@ -399,7 +399,7 @@ namespace Contracts
 				Util::Notify("\"Finish the ones you have first.\"");
 				return;
 			}
-			Util::Ask("Bounties:", { "A thief, wanted alive (500 gold, half if dead)", "A murderer, dead or alive (800 gold)", "Not today" },
+			Util::Ask("Which one will you take?", { "A thief, wanted alive (500 gold, half if dead)", "A murderer, dead or alive (800 gold)", "Not today" },
 				[a_hold](int i) {
 					if (i != 0 && i != 1) {
 						return;
@@ -415,7 +415,7 @@ namespace Contracts
 					if (!Take(a_hold, i == 0, false)) {
 						Util::Notify("\"Nothing like that just now.\"");
 					}
-				});
+				}, "Bounties");
 		}
 
 		std::string CrimeNews()
@@ -430,24 +430,24 @@ namespace Contracts
 				}
 				// three levels: reported, the suspect described, wanted by name
 				if (c.stage == Law::Stage::kWanted) {
-					text += fmt::format("WANTED in {}: {}, for {}. Last seen {}.\n\n", Law::HoldName(c.hold), Util::NameOf(player),
+					text += fmt::format("WANTED in {}. {}, for {}. Last seen {}.\n\n", Law::HoldName(c.hold), Util::NameOf(player),
 						Law::Headline(c), Law::Describe(c.looks));
 				} else if (c.stage == Law::Stage::kSuspect) {
-					text += fmt::format("{}: description of a suspect in the {}. Guards want to question someone {}.\n\n", Law::HoldName(c.hold),
+					text += fmt::format("{}. Guards are looking into the {}. They want to question {}.\n\n", Law::HoldName(c.hold),
 						Law::Headline(c), Law::Describe(c.looks));
 				} else {
-					text += fmt::format("{}: {}. A witness has gone to the guards, who are investigating.\n\n", Law::HoldName(c.hold),
+					text += fmt::format("{}. A witness has reported the {}, and the guards are investigating.\n\n", Law::HoldName(c.hold),
 						Law::Headline(c));
 				}
 				++shown;
 			}
-			return text.empty() ? "No crimes worth a notice." : text;
+			return text.empty() ? "Nothing new to report. It's been quiet lately." : text;
 		}
 
 		void Board()  // the crime notices; the bounties are papers inside
 		{
 			if (Config::Get().announcements && !Law::Get().cases.empty()) {
-				Util::Ask(CrimeNews(), { "Close" }, [](int) {});
+				Util::Ask(CrimeNews(), { "Close" }, [](int) {}, "Crime notices");
 			}
 		}
 
@@ -523,7 +523,7 @@ namespace Contracts
 	void News(RE::Actor*)
 	{
 		if (Config::Get().announcements) {
-			Util::Ask(CrimeNews(), { "Close" }, [](int) {});
+			Util::Ask(CrimeNews(), { "Close" }, [](int) {}, "Crime notices");
 		}
 	}
 

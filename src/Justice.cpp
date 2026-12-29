@@ -97,7 +97,7 @@ namespace Justice
 			const auto* tip = Util::PlayerIn(kThievesGuild) ? "a stash the Guild would want to hear about" : "a fence who asks no questions";
 			Util::Ask(fmt::format("Your cellmate leans close. \"You did your share. There's {} with the crowd at {}. I've marked it for you.\"", tip,
 						  camps[i]->GetName()),
-				{ "Remember it" }, [](int) {});
+				{ "Remember it" }, [](int) {}, "Your cellmate");
 		}
 
 		void Jail(RE::TESFaction* a_hold, bool a_removeInventory, bool a_realJail, bool a_labor)
@@ -117,10 +117,10 @@ namespace Justice
 			for (auto& f : Law::Get().framed) {
 				auto* a = Util::ActorByID(f.actor);
 				if (a && a->GetCrimeFaction() == a_hold) {
-					Util::Ask(fmt::format("{}, through the bars: \"{}\"", Util::NameOf(a),
+					Util::Ask(fmt::format("{} speaks through the bars. \"{}\"", Util::NameOf(a),
 								  f.knows ? "You pointed at me. I saw you do it. I won't forget this." :
 											"I'm in here for something I never did. If I find who put my name about..."),
-						{ "Say nothing" }, [](int) {});
+						{ "Say nothing" }, [](int) {}, Util::NameOf(a));
 					break;
 				}
 			}
@@ -174,7 +174,7 @@ namespace Justice
 						Util::Notify("The Guild doesn't work on credit.");
 					}
 					Jail(a_faction, a_removeInventory, a_realJail, i == 1);
-				});
+				}, "Under arrest", 0);
 			});
 		}
 
@@ -325,7 +325,7 @@ namespace Justice
 					if (h) {
 						h->Disable();
 					}
-				});
+				}, "Bounty hunter", Util::kAskAgain);
 		}
 
 		void Hunt(float a_now)

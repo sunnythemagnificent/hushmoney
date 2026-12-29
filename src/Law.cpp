@@ -246,7 +246,7 @@ namespace Law
 					Util::Papyrus(t, "SetRelationshipRank",
 						RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton()), std::int32_t{ -1 }));
 				}
-			});
+			}, "Questioning");
 		}
 
 		void Question(Case& c, const std::string& a_guard, int a_clues)
@@ -318,7 +318,7 @@ namespace Law
 					if (c->stage != Stage::kClosed && c->stage != Stage::kWanted && c->suspicion >= kWanted) {
 						MakeWanted(*c, "The guards have made up their minds.");
 					}
-				});
+				}, a_guard);
 		}
 
 		// a guard goes to the scene and asks around
@@ -857,7 +857,7 @@ namespace Law
 							Util::Notify("The file goes missing.");
 						}
 					}
-				});
+				}, "A Guild runner");
 		}
 		return &g_state.cases.back();
 	}
@@ -955,6 +955,7 @@ namespace Law
 	void Revert()
 	{
 		g_state = {};
+		Util::DropPopups();
 		g_asking = false;
 		g_tick = 0.0f;
 		g_lastDay = -1.0f;

@@ -316,7 +316,7 @@ namespace Watch
 							a->SetDelete(true);
 						}
 					}
-				});
+				}, "Thalmor Justiciar", Util::kAskAgain);
 		}
 
 		// Heimskr goes back to preaching once the war is over

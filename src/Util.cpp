@@ -1,6 +1,10 @@
 // Crime and law layer on Hush Money. GPL-3.0 (LICENSE.txt).
 #include "Util.h"
 
+#include "UIHOLDMenuAPI.h"
+
+#include <deque>
+
 namespace Util
 {
 	namespace
@@ -24,6 +28,115 @@ namespace Util
 			std::function<void(int)> then;
 		};
 
+		// one popup of ours: drawn by UIHOLD when it's there, the game's own message box when not
+		struct Box
+		{
+			std::string              text;
+			std::vector<std::string> buttons;
+			std::function<void(int)> then;
+			std::string              title;
+			int                      onClose = 0;
+			std::uintptr_t           serial = 0;
+		};
+
+		std::deque<std::shared_ptr<Box>> g_waiting;  // UIHOLD shows one at a time, so the rest queue
+		std::shared_ptr<Box>             g_up;
+		std::uintptr_t                   g_serial = 0;
+
+		const UIHOLDMenuAPI::API1* Kit()
+		{
+			static const auto* api = UIHOLDMenuAPI::Get();  // first asked for long after every plugin loaded
+			return api && api->IsReady() ? api : nullptr;
+		}
+
+		void Vanilla(const Box& a_box)
+		{
+			RE::BSString               body(a_box.text.c_str());
+			RE::BSTArray<RE::BSString> buttons;
+			for (const auto& b : a_box.buttons) {
+				buttons.push_back(RE::BSString(b.c_str()));
+			}
+			RE::BSTSmartPointer<RE::IMessageBoxCallback> callback(new BoxCallback(a_box.then));
+			RE::MessageBoxMenu::Create(body, callback, 0, 10, 0, buttons);
+		}
+
+		void Answer(const char* a_id, std::int32_t a_tab, const char*, void* a_user);
+
+		bool Show(Box& a_box)
+		{
+			const auto* kit = Kit();
+			if (!kit) {
+				return false;
+			}
+			// the speaker is already the screen's title
+			std::string_view body = a_box.text;
+			if (const auto lead = a_box.title + ": "; body.starts_with(lead)) {
+				body.remove_prefix(lead.size());
+			}
+			const auto screen = kit->Begin("Crime and Law", a_box.title.c_str());
+			kit->AddText(screen, std::string(body).c_str());
+			if (a_box.buttons.size() > 1) {  // a single button is what Close already does
+				for (std::size_t i = 0; i < a_box.buttons.size(); ++i) {
+					kit->AddRow(screen, std::to_string(i).c_str(), a_box.buttons[i].c_str(), "", "");
+				}
+			}
+			a_box.serial = ++g_serial;
+			return kit->Open(screen, "", &Answer, reinterpret_cast<void*>(a_box.serial));
+		}
+
+		void Next()
+		{
+			while (!g_up && !g_waiting.empty()) {
+				auto box = g_waiting.front();
+				g_waiting.pop_front();
+				if (Show(*box)) {
+					g_up = box;
+				} else {
+					Vanilla(*box);
+				}
+			}
+		}
+
+		void Answered(std::uintptr_t a_serial, const std::string& a_id, std::int32_t a_tab)
+		{
+			if (!g_up || g_up->serial != a_serial) {
+				return;  // from before a load
+			}
+			const auto box = g_up;
+			if (a_tab < 0 || a_id == "~replaced") {  // UIHOLD never got to show it
+				g_up = nullptr;
+				Vanilla(*box);
+				Next();
+				return;
+			}
+			int choice = box->onClose;
+			if (a_id.empty()) {
+				// closed: ask again if it has to be answered, or if a container (a notice board) opened over it
+				auto* ui = RE::UI::GetSingleton();
+				if (choice == kAskAgain || (ui && ui->IsMenuOpen(RE::ContainerMenu::MENU_NAME))) {
+					if (!Show(*box)) {
+						g_up = nullptr;
+						Vanilla(*box);
+						Next();
+					}
+					return;
+				}
+			} else {
+				choice = std::atoi(a_id.c_str());
+			}
+			g_up = nullptr;
+			if (box->then) {
+				box->then(choice);
+			}
+			Next();
+		}
+
+		void Answer(const char* a_id, std::int32_t a_tab, const char*, void* a_user)
+		{
+			const auto serial = reinterpret_cast<std::uintptr_t>(a_user);
+			SKSE::GetTaskInterface()->AddTask([serial, id = std::string(a_id), a_tab] { Answered(serial, id, a_tab); });
+		}
+
 		RE::BSScript::Internal::VirtualMachine* VM() { return RE::BSScript::Internal::VirtualMachine::GetSingleton(); }
 	}
 
@@ -36,15 +149,23 @@ namespace Util
 		}
 	}
 
-	void Ask(const std::string& a_text, const std::vector<std::string>& a_buttons, std::function<void(int)> a_then)
+	void Ask(const std::string& a_text, const std::vector<std::string>& a_buttons, std::function<void(int)> a_then,
+		const std::string& a_title, int a_onClose)
 	{
-		RE::BSString             body(a_text.c_str());
-		RE::BSTArray<RE::BSString> buttons;
-		for (const auto& b : a_buttons) {
-			buttons.push_back(RE::BSString(b.c_str()));
-		}
-		RE::BSTSmartPointer<RE::IMessageBoxCallback> callback(new BoxCallback(std::move(a_then)));
-		RE::MessageBoxMenu::Create(body, callback, 0, 10, 0, buttons);
+		auto box = std::make_shared<Box>();
+		box->text = a_text;
+		box->buttons = a_buttons;
+		box->then = std::move(a_then);
+		box->title = a_title;
+		box->onClose = a_onClose == kLast ? static_cast<int>(a_buttons.size()) - 1 : a_onClose;
+		g_waiting.push_back(std::move(box));
+		Next();
+	}
+
+	void DropPopups()
+	{
+		g_waiting.clear();
+		g_up = nullptr;
 	}
 
 	void Method(RE::VMTypeID a_type, const void* a_object, const char* a_class, const char* a_fn, RE::BSScript::IFunctionArguments* a_args)

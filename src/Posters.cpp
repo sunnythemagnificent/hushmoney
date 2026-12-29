@@ -94,7 +94,7 @@ namespace Posters
 					++shown;
 				}
 			}
-			Util::Ask(text.empty() ? "An old notice, too faded to read." : text, { "Close" }, [](int) {});
+			Util::Ask(text.empty() ? "An old notice, too faded to read." : text, { "Close" }, [](int) {}, "Wanted");
 		}
 
 		class ReadSink : public RE::BSTEventSink<RE::TESActivateEvent>
