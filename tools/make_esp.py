@@ -63,6 +63,8 @@ TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Br
     ("qconfess", "HM_Qconfess", "top", 'All right. It was me.'),
     ("qwalk", "HM_Qwalk", "top", "I've nothing to say to you."),
     ("qnever", "HM_Qnever", "top", 'Never mind.'),
+    ("qserve", "HM_Qserve", "top", "I'll serve my time."),
+    ("qwork", "HM_Qwork", "top", "Put me to work, then."),
     ("qnamea", "HM_Qnamea", "top", 'It was them.'),
     ("qnameb", "HM_Qnameb", "top", 'It was them.'),
     ("qnamec", "HM_Qnamec", "top", 'It was them.'),
@@ -71,10 +73,10 @@ TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Br
 ]
 TOPIC_ID = {"pay": 0x811, "broke": 0x812, "refuse": 0x813, "bounty": 0x814,
             "charm": 0x815, "threat": 0x816, "news": 0x817, "bounts": 0x818, "turnin": 0x819, "ask": 0x81A, "tell": 0x81B,
-            "ledger": 0x85B, "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A}  # (0x810: HM_Hello, dropped)
+            "ledger": 0x85B, "qserve": 0x85C, "qwork": 0x85D, "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A}  # (0x810: HM_Hello, dropped)
 BRANCH_ID = {"pay": 0x821, "broke": 0x822, "refuse": 0x823, "bounty": 0x824,
              "charm": 0x825, "threat": 0x826, "news": 0x827, "bounts": 0x828, "turnin": 0x829, "ask": 0x82A, "tell": 0x82B,
-             "ledger": 0x86B, "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A}
+             "ledger": 0x86B, "qserve": 0x86C, "qwork": 0x86D, "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A}
 
 # INFOs: key, topic, flags, the NPC's line, emotion (type, value), seconds of silence for its voice file
 #   emotion: 0 Neutral 1 Anger 2 Disgust 3 Fear 4 Sad 5 Happy 6 Surprise
@@ -99,6 +101,8 @@ INFOS = [
     ("Qconfess1", "qconfess", GOODBYE, "Then you'll answer for it.", (1, 40), 2.0),
     ("Qwalk1", "qwalk", GOODBYE, "Don't go far.", (1, 40), 2.0),
     ("Qnever1", "qnever", 0, 'Then answer me.', (0, 40), 2.0),
+    ("Qserve1", "qserve", GOODBYE, "Then let's go.", (0, 40), 2.0),
+    ("Qwork1", "qwork", GOODBYE, "There's plenty of it. Move.", (0, 40), 2.0),
     ("Qnamea1", "qnamea", GOODBYE, "We'll look into it.", (0, 40), 2.0),
     ("Qnameb1", "qnameb", GOODBYE, "We'll look into it.", (0, 40), 2.0),
     ("Qnamec1", "qnamec", GOODBYE, "We'll look into it.", (0, 40), 2.0),
@@ -107,7 +111,7 @@ INFOS = [
 ]
 INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bounty1": 0x837,
            "Charm1": 0x838, "Threat1": 0x839, "News1": 0x83A, "Bounts1": 0x83B, "TurnIn1": 0x83C, "Ask1": 0x83D, "Tell1": 0x83E,
-           "Ledger1": 0x87B, "Qdeny1": 0x870, "Qblame1": 0x871, "Qbribe1": 0x872, "Qconfess1": 0x873, "Qwalk1": 0x874, "Qnever1": 0x875, "Qnamea1": 0x876, "Qnameb1": 0x877, "Qnamec1": 0x878, "Qnamed1": 0x879, "Qnamee1": 0x87A}   # (0x830-0x832: the greetings, dropped)
+           "Ledger1": 0x87B, "Qserve1": 0x87C, "Qwork1": 0x87D, "Qdeny1": 0x870, "Qblame1": 0x871, "Qbribe1": 0x872, "Qconfess1": 0x873, "Qwalk1": 0x874, "Qnever1": 0x875, "Qnamea1": 0x876, "Qnameb1": 0x877, "Qnamec1": 0x878, "Qnamed1": 0x879, "Qnamee1": 0x87A}   # (0x830-0x832: the greetings, dropped)
 
 
 def fid(local): return M | local
@@ -183,6 +187,8 @@ def asked(stage):   # a guard of ours is waiting for an answer
 for _k in ("qdeny", "qblame", "qbribe", "qconfess", "qwalk"):
     CONDITIONS[_k] = asked(1)
 CONDITIONS["qnever"] = asked(2)
+CONDITIONS["qserve"] = asked(3)
+CONDITIONS["qwork"] = asked(3)
 for _i, _k in enumerate(("qnamea", "qnameb", "qnamec", "qnamed", "qnamee")):
     CONDITIONS[_k] = asked(2) + ctda(GET_GLOBAL, GE, _i + 1, fid(IDS["NameCount"]))
 

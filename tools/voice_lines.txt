@@ -17,6 +17,8 @@ HM_Quest_HM_Qbribe_00000872_1.wav 2.0
 HM_Quest_HM_Qconfess_00000873_1.wav 2.0
 HM_Quest_HM_Qwalk_00000874_1.wav 2.0
 HM_Quest_HM_Qnever_00000875_1.wav 2.0
+HM_Quest_HM_Qserve_0000087C_1.wav 2.0
+HM_Quest_HM_Qwork_0000087D_1.wav 2.0
 HM_Quest_HM_Qnamea_00000876_1.wav 2.0
 HM_Quest_HM_Qnameb_00000877_1.wav 2.0
 HM_Quest_HM_Qnamec_00000878_1.wav 2.0

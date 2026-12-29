@@ -16,6 +16,8 @@ namespace Talk
 	void OnDataLoaded();
 	void Update();
 	bool Ask(RE::Actor* a_guard, Question a_question);  // false: no dialogue here
+	// under arrest: 0 serve, 1 work, asked in dialogue once the guard's own conversation is over
+	bool AskSentence(RE::Actor* a_guard, std::function<void(int)> a_chosen, std::function<void()> a_fallback);
 	void Said(int a_what);                              // one of our lines was picked
 	void Revert();
 }

@@ -672,6 +672,7 @@ namespace Law
 				for (auto& c : s.cases) {
 					io(c.victims); io(c.serial);
 				}
+				io(s.guildFee);
 				List(io, s.sprees, [&](std::pair<RE::FormID, std::uint32_t>& m) { io.Form(m.first); io(m.second); });
 				for (auto& c : s.contracts) {
 					List(io, c.gang, [&](RE::FormID& f) { io.Form(f); });

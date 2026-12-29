@@ -152,6 +152,7 @@ namespace Law
 		float                 nextHunter = 0.0f;
 		float                 nextAccusation = 0.0f;
 		std::uint32_t         laboring = 0;
+		std::int32_t          guildFee = 0;  // owed to the Guild in gold, taken on release
 		std::vector<Poster>   posters;
 		std::vector<Theft>    thefts;
 		std::vector<Pending>  pending;

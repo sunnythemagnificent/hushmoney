@@ -6,6 +6,7 @@
 #include "Config.h"
 #include "Hush.h"
 #include "Law.h"
+#include "Talk.h"
 #include "Plant.h"
 #include "Util.h"
 #include "Watch.h"
@@ -17,13 +18,14 @@ namespace Justice
 		constexpr RE::FormID kRift = 0x0002816B, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kThievesGuild = 0x00029DA9,
 							 kXMarker = 0x3B;
 		constexpr int kSkills = 18;
-		constexpr std::uint32_t kLabor = 1, kLengthSet = 2;  // bits of State::laboring (saved)
+		constexpr std::uint32_t kLabor = 1, kLengthSet = 2, kNoted = 4, kGuild = 8;  // bits of State::laboring (saved)
 
 		std::int32_t g_lastSentence = 0;
 		bool         g_choosing = false;   // the arrest question is up (a guard can ask to jail you again meanwhile)
 		bool         g_stretched = false;  // skill progress has been noted for this sentence
 		bool         g_grave = false;      // murder, or one offence too many
 		float        g_xp[kSkills] = {};   // skill progress going in
+		int          g_note = 0;          // seconds in the cell before the Guild gets word to you
 		int          g_settle = 0;         // ticks left before the work is counted
 		RE::ActorHandle g_hunter;
 		bool            g_hunterSpoke = false;
@@ -144,45 +146,82 @@ namespace Justice
 				return;
 			}
 			SKSE::GetTaskInterface()->AddTask([a_faction, a_removeInventory, a_realJail] {
-				g_grave = Law::Convictions(a_faction->GetFormID()) >= 3;
-				for (const auto& c : Law::Get().cases) {
-					g_grave = g_grave || (c.hold == a_faction->GetFormID() && c.stage == Law::Stage::kWanted && c.kind == Law::Kind::kMurder);
-				}
-				std::vector<std::string> choices = g_grave ?
-					std::vector<std::string>{ "Serve the long sentence", "Forced labour (smaller loss)" } :
-					std::vector<std::string>{ "Serve your time", "Work your sentence (smaller loss)" };
-				const bool               guild = a_faction->GetFormID() == kRift && Util::PlayerIn(kThievesGuild);
-				const int                owed = ViolentAndNot(a_faction);
-				const int                fee = (std::max)(250, owed / 2);
 				if (g_choosing) {
 					return;  // one arrest, one answer
 				}
 				g_choosing = true;
-				if (guild) {
-					choices.push_back("Let the Guild get you out (they'll want a job for it)");
+				g_grave = Law::Convictions(a_faction->GetFormID()) >= 3;
+				for (const auto& c : Law::Get().cases) {
+					g_grave = g_grave || (c.hold == a_faction->GetFormID() && c.stage == Law::Stage::kWanted && c.kind == Law::Kind::kMurder);
 				}
-				Util::Ask("The guard reaches for the irons.", choices, [=](int i) {
+				const auto go = [=](int i) {
 					g_choosing = false;
-					auto* player = RE::PlayerCharacter::GetSingleton();
-					if (i == 2 && guild) {
-						// a job owed; only if there's none left to add, gold
-						bool paid = OweTheGuild();
-						if (!paid && player->GetGoldAmount() >= fee) {
-							player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), fee, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-							paid = true;
-						}
-						if (paid) {
-							player->SetCrimeGoldValue(a_faction, false, 0);
-							player->SetCrimeGoldValue(a_faction, true, 0);
-							Settled(a_faction);
-							Util::Notify("A quiet word, a heavy purse, and the guard suddenly has the wrong person.");
-							return;
-						}
-						Util::Notify("The Guild doesn't work on credit.");
-					}
 					Jail(a_faction, a_removeInventory, a_realJail, i == 1);
-				}, "Under arrest", 0);
+				};
+				const auto popup = [go] {
+					Util::Ask("The guard reaches for the irons.",
+						g_grave ? std::vector<std::string>{ "Serve the long sentence", "Forced labour (smaller loss)" } :
+								  std::vector<std::string>{ "Serve your time", "Work your sentence (smaller loss)" },
+						go, "Under arrest", 0);
+				};
+				// The choice is a conversation with the guard. With a bounty on, talking to them only starts the arrest over,
+				// so it's set aside until you've answered.
+				auto*      player = RE::PlayerCharacter::GetSingleton();
+				auto*      guard = Util::NearestGuard(player, 1500.0f);
+				const auto violent = player->GetViolentCrimeGoldValue(a_faction);
+				const auto total = player->GetCrimeGoldValue(a_faction);
+				const auto calm = total > violent ? total - violent : 0;
+				const auto restore = [=] {
+					auto* p = RE::PlayerCharacter::GetSingleton();
+					p->SetCrimeGoldValue(a_faction, false, calm);
+					p->SetCrimeGoldValue(a_faction, true, violent);
+					Settled(a_faction);
+				};
+				const bool spoken = guard && Talk::AskSentence(
+					guard,
+					[=](int i) {
+						restore();
+						go(i);
+					},
+					[=] {
+						restore();
+						popup();
+					});
+				if (spoken) {
+					player->SetCrimeGoldValue(a_faction, false, 0);
+					player->SetCrimeGoldValue(a_faction, true, 0);
+					Settled(a_faction);
+					Util::Notify("The guard reaches for the irons.");
+				} else {
+					popup();
+				}
 			});
+		}
+
+		// a note passed along in the cell: the Guild can have you out, for a price
+		void GuildNote(RE::TESFaction* a_hold)
+		{
+			auto*       tg05 = RE::TESForm::LookupByEditorID<RE::TESQuest>("TG05");  // the truth about Mercer comes out
+			const char* boss = tg05 && tg05->IsCompleted() ? "Brynjolf" : "Mercer";
+			const char* lines[] = {
+				"{} is very upset at you landing yourself in a cell. We can get you out, but you'll have to prove useful to the Guild.",
+				"{} says a thief in irons earns nothing. We'll open the door, and you'll pay it back in work.",
+				"Word reached {} that you got careless. There's a way out if you're willing to owe us.",
+				"{} won't admit to being disappointed, so I will. The paperwork can vanish. Your debt won't.",
+			};
+			const auto line = fmt::format(fmt::runtime(lines[Util::Roll(0, 3)]), boss);
+			const int  fee = (std::max)(250, ViolentAndNot(a_hold) / 2);
+			Util::Ask(fmt::format("Another prisoner slips you a note with the Guild's symbol on it. It reads:\n\n\"{}\"", line),
+				{ "Take the Guild's way out", "Serve your sentence" }, [fee](int i) {
+					auto& data = RE::PlayerCharacter::GetSingleton()->GetPlayerRuntimeData();
+					if (i != 0 || !data.currentPrisonFaction) {
+						return;
+					}
+					Law::Get().guildFee = OweTheGuild() ? 0 : (std::max)(500, fee);
+					Law::Get().laboring = (Law::Get().laboring & ~kLabor) | kGuild;
+					data.jailSentence = 1;
+					Util::Notify("Lie down and wait for morning. Your release will be signed, and your skills won't suffer for it.");
+				}, "A note");
 		}
 
 		void WatchSentence()
@@ -217,6 +256,15 @@ namespace Justice
 				}
 				data.jailSentence = (std::max)(1, static_cast<int>(std::ceil(length)));
 			}
+			// the Guild hears where you are a little after the door shuts
+			if (sentence > 0 && !(Law::Get().laboring & kNoted) && data.currentPrisonFaction->GetFormID() == kRift &&
+				Util::PlayerIn(kThievesGuild)) {
+				if (++g_note >= 6) {
+					g_note = 0;
+					Law::Get().laboring |= kNoted;
+					GuildNote(data.currentPrisonFaction);
+				}
+			}
 			if (g_lastSentence > 0 && sentence == 0) {
 				g_settle = 3;  // let the game take its toll first
 			}
@@ -230,6 +278,21 @@ namespace Justice
 						xp += (g_xp[i] - xp) / 2.0f;  // the work kept your hand in: half of what was lost stays
 						served = true;
 					}
+				}
+				// out early on the Guild's papers: nothing lost, and the fee if there was no job to owe
+				if (Law::Get().laboring & kGuild) {
+					for (int i = 0; skills && skills->data && i < kSkills; ++i) {
+						auto& xp = skills->data->skills[i].xp;
+						xp = (std::max)(xp, g_xp[i]);
+					}
+					const int owed = (std::min)(Law::Get().guildFee, static_cast<std::int32_t>(player->GetGoldAmount()));
+					if (owed > 0) {
+						player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), owed, RE::ITEM_REMOVE_REASON::kRemove,
+							nullptr, nullptr);
+						Util::Notify(fmt::format("The Guild takes {} gold for its trouble.", owed));
+					}
+					Law::Get().guildFee = 0;
+					Law::Get().laboring = 0;
 				}
 				if (served) {
 					player->AddSkillExperience(RE::ActorValue::kSmithing, 150.0f * static_cast<float>((std::min)(g_lastSentence, 14)));
@@ -414,6 +477,7 @@ namespace Justice
 	void OnLoaded()
 	{
 		g_choosing = false;
+		g_note = 0;
 		g_lastSentence = 0;
 		g_stretched = false;
 		g_grave = false;

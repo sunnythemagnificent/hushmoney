@@ -41,6 +41,8 @@ namespace EspIds
 	inline constexpr RE::FormID kTopicQconfess = 0x853;
 	inline constexpr RE::FormID kTopicQwalk = 0x854;
 	inline constexpr RE::FormID kTopicQnever = 0x855;
+	inline constexpr RE::FormID kTopicQserve = 0x85C;
+	inline constexpr RE::FormID kTopicQwork = 0x85D;
 	inline constexpr RE::FormID kTopicQnamea = 0x856;
 	inline constexpr RE::FormID kTopicQnameb = 0x857;
 	inline constexpr RE::FormID kTopicQnamec = 0x858;
@@ -65,6 +67,8 @@ namespace EspIds
 	inline constexpr RE::FormID kInfoQconfess1 = 0x873;
 	inline constexpr RE::FormID kInfoQwalk1 = 0x874;
 	inline constexpr RE::FormID kInfoQnever1 = 0x875;
+	inline constexpr RE::FormID kInfoQserve1 = 0x87C;
+	inline constexpr RE::FormID kInfoQwork1 = 0x87D;
 	inline constexpr RE::FormID kInfoQnamea1 = 0x876;
 	inline constexpr RE::FormID kInfoQnameb1 = 0x877;
 	inline constexpr RE::FormID kInfoQnamec1 = 0x878;

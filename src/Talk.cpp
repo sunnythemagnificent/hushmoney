@@ -23,6 +23,7 @@ namespace Talk
 			std::vector<RE::FormID>               who;
 			std::chrono::steady_clock::time_point started;
 			bool                                  seen = false;  // the dialogue menu came up
+			bool                                  waiting = false;  // for the conversation you're in to end
 		};
 		std::optional<Open> g_open;
 		RE::TESFaction*     g_faction = nullptr;
@@ -81,6 +82,26 @@ namespace Talk
 		return true;
 	}
 
+	bool AskSentence(RE::Actor* a_guard, std::function<void(int)> a_chosen, std::function<void()> a_fallback)
+	{
+		if (g_open || !a_guard || !g_faction || !g_stage || !g_count || a_guard->IsInCombat()) {
+			return false;
+		}
+		Question q;
+		q.answer = [a_chosen, a_fallback](int i) {
+			if (i == 0 || i == 1) {
+				a_chosen(i);
+			} else {
+				a_fallback();  // walked off: you're still under arrest
+			}
+		};
+		q.fallback = a_fallback;
+		a_guard->AddToFaction(g_faction, 0);
+		Stage(3);
+		g_open = Open{ a_guard->GetFormID(), std::move(q), {}, std::chrono::steady_clock::now(), false, true };
+		return true;
+	}
+
 	void Said(int a_what)
 	{
 		if (!g_open) {
@@ -113,6 +134,8 @@ namespace Talk
 			q.named(who[a_what - 20]);
 		} else if (a_what >= 10 && a_what <= 14) {
 			q.answer(a_what - 10);
+		} else if (a_what == 16 || a_what == 17) {
+			q.answer(a_what - 16);
 		}
 	}
 
@@ -126,6 +149,16 @@ namespace Talk
 		}
 		auto* ui = RE::UI::GetSingleton();
 		auto* topics = RE::MenuTopicManager::GetSingleton();
+		if (g_open->waiting) {
+			if (ui && !ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) && !ui->GameIsPaused()) {
+				g_open->waiting = false;
+				g_open->started = std::chrono::steady_clock::now();
+				if (auto* guard = Util::ActorByID(g_open->guard)) {
+					guard->ActivateRef(RE::PlayerCharacter::GetSingleton(), 0, nullptr, 1, false);
+				}
+			}
+			return;
+		}
 		const bool talking = ui && topics && ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME);
 		if (talking) {
 			auto speaker = topics->speaker.get();
