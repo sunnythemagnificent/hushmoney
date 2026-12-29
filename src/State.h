@@ -62,6 +62,7 @@ namespace Law
 		std::uint32_t courierState = 0;
 		float         courierDue = 0.0f;
 		std::uint32_t courierLeg = 0;  // the next stop on their road
+		std::uint32_t victims = 1;     // killings in one spree are one case
 	};
 
 	struct Framed  // someone you blamed, sitting in jail

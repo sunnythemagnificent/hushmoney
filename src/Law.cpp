@@ -669,6 +669,9 @@ namespace Law
 				List(io, s.murders, [&](std::pair<RE::FormID, std::uint32_t>& m) { io.Form(m.first); io(m.second); });
 				io(s.faded);
 				List(io, s.thieves, [&](std::string& n) { io(n); });
+				for (auto& c : s.cases) {
+					io(c.victims);
+				}
 				for (auto& c : s.contracts) {
 					List(io, c.gang, [&](RE::FormID& f) { io.Form(f); });
 				}
@@ -876,7 +879,11 @@ namespace Law
 	std::string Headline(const Case& c)
 	{
 		static const char* words[] = { "theft", "pickpocketing", "break-in", "assault", "murder", "grave robbing" };
-		return fmt::format("{} at {}", words[(std::min)(static_cast<std::uint32_t>(c.kind), 5u)], c.place);
+		const char* word = words[(std::min)(static_cast<std::uint32_t>(c.kind), 5u)];
+		if (c.kind == Kind::kMurder && c.victims > 1) {
+			word = c.victims == 2 ? "double murder" : "mass murder";
+		}
+		return fmt::format("{} at {}", word, c.place);
 	}
 
 	bool WontTell(RE::Actor* a)
@@ -910,7 +917,27 @@ namespace Law
 	Case* Report(RE::FormID a_hold, int a_gold, Kind a_kind, const Looks& a_looks, RE::FormID a_owner, bool a_known)
 	{
 		auto* player = RE::PlayerCharacter::GetSingleton();
-		Case  c;
+		// more killing in the same place within a few hours is the same case, only worse
+		if (a_kind == Kind::kMurder) {
+			const auto place = PlaceName();
+			for (auto& x : g_state.cases) {
+				if (x.kind != Kind::kMurder || x.hold != a_hold || x.innocent || !Open(x) || x.place != place || Util::Days() - x.day > 0.25f) {
+					continue;
+				}
+				++x.victims;
+				x.bounty += a_gold;
+				x.suspicion += 15.0f;
+				if (a_known || (x.looks.faceHidden && !a_looks.faceHidden)) {
+					x.looks = a_looks;
+					x.looks.faceHidden = 0;
+					x.suspicion = (std::max)(x.suspicion, a_known ? 60.0f : 25.0f * Bias(x.hold));
+				}
+				spdlog::info("Case {} grows: {} ({} gold held)", x.id, Headline(x), x.bounty);
+				Util::Notify(fmt::format("Word of another body: the guards now call it {} {}.", x.victims == 2 ? "a" : "the", Headline(x)));
+				return &x;
+			}
+		}
+		Case c;
 		c.id = g_state.nextId++;
 		c.hold = a_hold;
 		c.kind = a_kind;
