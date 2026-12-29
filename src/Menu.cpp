@@ -131,7 +131,7 @@ namespace Menu
 			c |= UI::Checkbox("Stealing", &v.steal);
 			c |= UI::Checkbox("Pickpocketing", &v.pickpocket);
 			c |= UI::Checkbox("Trespassing", &v.trespass);
-			Hint("Only bystanders take bribes. Seen by the owner of what you took or by a guard nearby, switched off, or violent "
+			Hint("Bystanders and pickpocket marks can be paid. Seen by the owner of what you stole or by a guard, switched off, or violent "
 				 "(assault, murder): reported at once, as in the game.");
 
 			UI::SeparatorText("Paying a fine");

@@ -6,7 +6,7 @@
 //     goes up, the rise is taken straight back off and held: the guards don't know yet.
 //   - The game files each crime in its crime lists (ProcessLists::globalCrimes, one list per crime type) with everyone
 //     who knows of it. A new steal / pickpocket / trespass crime of the same crime faction names the witnesses.
-//       a guard nearby among them, the victim among them (the owner of what was taken never takes a bribe), or the
+//       a guard nearby among them, the owner of what was stolen among them (they never take a bribe; a pickpocket's mark does), or the
 //       crime type switched off: the bounty goes back on at once, as the game had it; only bystanders can be paid
 //       no crime turns up within half a second (a quest's bounty, say): the same
 //       otherwise each witness waits, glowing gold, in HM_WitnessFaction (which shows their dialogue) for 15 seconds
@@ -586,7 +586,8 @@ namespace Hush
 			}
 		}
 
-		// The victim: the actor who owns what was taken (or is in the faction that owns it). A victim never takes a bribe.
+		// The victim: the actor who owns what was taken (or is in the faction that owns it). A theft's victim never takes a bribe;
+		// someone who catches a hand in their own pocket can be talked to.
 		bool IsOwner(RE::Actor* a, RE::TESForm* a_owner)
 		{
 			if (!a || !a_owner) {
@@ -640,8 +641,8 @@ namespace Hush
 									spdlog::info("Guard {} ({:08X}) saw the crime", Name(a), a->GetFormID());
 								}
 								guardHere = true;
-							} else if (IsOwner(a, c->owner)) {
-								// the victim saw it: they don't take bribes
+							} else if (n->type != CrimeType::kPickpocket && IsOwner(a, c->owner)) {
+								// the owner saw it: they don't take bribes (a pickpocket's mark can, above)
 								if (!owner) {
 									ownerName = Name(a);
 								}
