@@ -462,7 +462,7 @@ namespace Contracts
 				auto* base = a_event->objectActivated->GetBaseObject();
 				auto* file = base ? base->GetFile(0) : nullptr;
 				const char* name = base ? base->GetName() : nullptr;
-				if (file && name && std::string_view(file->GetFilename()).starts_with("Missives") &&
+				if (file && name && std::string_view(file->GetFilename()).find("Missives") != std::string_view::npos &&
 					std::string_view(name).find("Board") != std::string_view::npos) {
 					SKSE::GetTaskInterface()->AddTask([] { Board(); });
 				}

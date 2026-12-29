@@ -133,6 +133,7 @@ namespace Notices
 			c.note = note->GetFormID();
 			c.board = a_board->GetFormID();
 			q->ForceRefIntoAlias(1, note.get());
+			spdlog::info("Posting \"{}\" on board {:08X}", c.title, a_board->GetFormID());
 			Util::Method(static_cast<RE::VMTypeID>(RE::TESObjectREFR::FORMTYPE), a_board, "ObjectReference", "AddItem",
 				RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(note.get()), std::int32_t{ 1 }, true));
 		}
@@ -153,7 +154,7 @@ namespace Notices
 						std::transform(mesh.begin(), mesh.end(), mesh.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 						const bool board = (name && std::string_view(name).find("Board") != std::string_view::npos) ||
 						                   mesh.find("missiveboard") != std::string::npos;
-						if (file && board && std::string_view(file->GetFilename()).starts_with("Missives") && !ref->IsDisabled()) {
+						if (file && board && std::string_view(file->GetFilename()).find("Missives") != std::string_view::npos && !ref->IsDisabled()) {
 							out.push_back(ref);
 						}
 					}
@@ -295,7 +296,11 @@ namespace Notices
 					Contracts::Post(s.hold, alive);
 				}
 			}
-			s.nextNotice = a_now + 1.0f;
+			// try again shortly if nothing could be made
+			const bool any = std::any_of(s.contracts.begin(), s.contracts.end(), [](const Law::Contract& c) { return c.done == 4; });
+			s.nextNotice = a_now + (any || FreeSlot() == 0 ? 1.0f : 0.02f);
+			spdlog::info("Missives board nearby: {} notice(s) waiting", std::count_if(s.contracts.begin(), s.contracts.end(),
+				[](const Law::Contract& c) { return c.done == 4; }));
 		}
 		for (auto& c : s.contracts) {
 			if (c.done == 4 && !c.note && c.hold == s.hold) {
