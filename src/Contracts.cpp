@@ -521,6 +521,7 @@ namespace Contracts
 					for (auto& c : Law::Get().contracts) {
 						if (c.done == 4 && c.target == pick.posted) {
 							c.done = 0;
+							Notices::Unpin(c);
 							Util::Notify(fmt::format("Bounty taken: {}.", c.title));
 						}
 					}
@@ -589,19 +590,39 @@ namespace Contracts
 			}
 		}
 
-		// a board holds the missives; the crime notices are the other thing to read there
+		// a board holds the missives; bounties and crime notices are read there too
 		void Board(RE::FormID a_board)
 		{
-			if (!Config::Get().announcements || Law::Get().cases.empty()) {
+			auto* board = RE::TESForm::LookupByID<RE::TESObjectREFR>(a_board);
+			Notices::Pinup(board);
+			const bool news = Config::Get().announcements && !Law::Get().cases.empty();
+			const bool bounties = Config::Get().bounties;
+			if (!news && !bounties) {
 				return;
 			}
-			Util::Ask("What will you read?", { "The missives", "The crime notices", "Step away" }, [a_board](int i) {
-				if (i == 0) {
+			std::vector<std::string> rows{ "The missives" };
+			std::vector<int>         what{ 0 };
+			if (bounties) {
+				rows.push_back("The bounties");
+				what.push_back(1);
+			}
+			if (news) {
+				rows.push_back("The crime notices");
+				what.push_back(2);
+			}
+			rows.push_back("Step away");
+			what.push_back(3);
+			Util::Ask("What will you read?", rows, [a_board, what](int i) {
+				const int pick = i >= 0 && i < static_cast<int>(what.size()) ? what[i] : 3;
+				if (pick == 0) {
 					OpenBoard(a_board);
 					return;
 				}
 				CloseBoard();
-				if (i == 1) {
+				if (pick == 1) {
+					const auto here = Law::Get().hold;
+					Offer(here ? here : RE::FormID{ 0x000267EA });
+				} else if (pick == 2) {
 					Util::Ask(CrimeNews(), { "Look at the missives", "Close" }, [a_board](int next) {
 						if (next == 0) {
 							OpenBoard(a_board);

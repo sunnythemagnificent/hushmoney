@@ -4,6 +4,7 @@
 // shows in the journal with a map marker. Near a Missives board (a container from a Missives plugin) up to two bounties
 // are posted as notes inside it, as Missives does its own; taking the note takes the bounty.
 #include "Notices.h"
+#include "Config.h"
 #include "Contracts.h"
 #include "EspIds.h"
 #include "Law.h"
@@ -188,6 +189,49 @@ namespace Notices
 				g_books[i]->SetModel(like->GetModel());
 				g_books[i]->inventoryModel = like->inventoryModel;
 			}
+		}
+	}
+
+	void Pinup(RE::TESObjectREFR* a_board)
+	{
+		auto& s = Law::Get();
+		if (!a_board || !Config::Get().bounties) {
+			return;
+		}
+		const auto posted = [&] {
+			return std::count_if(s.contracts.begin(), s.contracts.end(), [](const Law::Contract& c) { return c.done == 4; });
+		};
+		// an empty board gets its bounties now, not at the next day's round
+		if (posted() == 0) {
+			const auto hold = s.hold ? s.hold : RE::FormID{ 0x000267EA };
+			for (int n = 0; n < 2 && FreeSlot() != 0; ++n) {
+				Contracts::Post(hold, false);
+			}
+			if (FreeSlot() != 0) {
+				Contracts::Post(hold, true);
+			}
+		}
+		// Missives clears its boards when it brings in new notes, taking ours with them: put back whatever is missing
+		auto       inside = a_board->GetInventoryCounts();
+		auto*      player = RE::PlayerCharacter::GetSingleton();
+		for (auto& c : s.contracts) {
+			auto* book = c.done == 4 ? Book(c) : nullptr;
+			if (!book || inside[book] > 0 || player->GetInventoryCounts()[book] > 0) {
+				continue;
+			}
+			Delete(c.note);
+			c.note = 0;
+			Text(c);
+			Pin(c, a_board);
+		}
+		spdlog::info("Board {:08X} opened: {} bounty notice(s) for it", a_board->GetFormID(), posted());
+	}
+
+	void Unpin(Law::Contract& c)  // taken by word of mouth: the paper comes down
+	{
+		auto* board = c.board ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.board) : nullptr;
+		if (auto* book = Book(c); board && book) {
+			board->RemoveItem(book, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 		}
 	}
 
