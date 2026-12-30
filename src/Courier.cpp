@@ -141,6 +141,11 @@ namespace Courier
 			}
 			g_quest->Stop();
 			g_quest->Reset();
+			// an earlier dispatch may have completed this quest, and the journal would go on calling it completed
+			if (g_quest->data.flags.all(RE::QuestFlag::kCompleted)) {
+				spdlog::info("Courier quest was still marked completed from before: cleared");
+				g_quest->data.flags.reset(RE::QuestFlag::kCompleted);
+			}
 			bool result = false;
 			g_quest->EnsureQuestStarted(result, true);
 			g_quest->ForceRefIntoAlias(0, a);

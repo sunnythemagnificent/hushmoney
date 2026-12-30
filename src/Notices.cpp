@@ -275,6 +275,8 @@ namespace Notices
 		// the slot's last bounty is cleared away first
 		q->Stop();
 		q->Reset();
+		// the slot's last bounty was completed: without this the new one shows as completed in the journal
+		q->data.flags.reset(RE::QuestFlag::kCompleted);
 		bool result = false;
 		q->EnsureQuestStarted(result, true);
 		q->ForceRefIntoAlias(0, a_target);
