@@ -10,7 +10,9 @@ namespace Notices
 
 	void Pinup(RE::TESObjectREFR* a_board);  // the board is being read: make sure the bounty notes are on it
 	void Unpin(Law::Contract& a_contract);
-	int  FreeSlot();  // 1 to 6, or 0
+	int  FreeSlot();  // a bounty quest not in use, or 0
+	constexpr int kTakenPerHold = 3;
+	int  Taken(RE::FormID a_hold);  // bounties taken and not yet paid out, from that hold
 	void Start(Law::Contract& a_contract, RE::Actor* a_target, RE::BGSLocation* a_where);  // the quest behind a new bounty
 	void Finish(const Law::Contract& a_contract, bool a_paid);
 }

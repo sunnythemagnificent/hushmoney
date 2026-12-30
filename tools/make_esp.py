@@ -308,16 +308,20 @@ def poster():   # a wanted poster the DLL pins to a wall (model borrowed from a 
 
 # ---- bounties: three journal quests (one per bounty you can hold) and the notes the DLL posts on a Missives board.
 # The DLL starts a quest and forces its aliases; nothing fills by itself and there are no scripts.
-BOUNTY_SLOTS = 6
+BOUNTY_SLOTS = 30   # three taken in each of the nine holds, and a few notices besides
 BOUNTY_QUEST = 0x840   # 0x840-0x842
 NOTICE = 0x843         # 0x843-0x848: per slot, alive then dead-or-alive
 
 
 def bounty_id(slot):   # (the first three keep the FormIDs they had; the rest were added after the witness quest)
+    if slot >= 6:
+        return 0x8A3 + slot - 6   # 0x8A3-0x8BA
     return BOUNTY_QUEST + slot if slot < 3 else 0x890 + slot - 3
 
 
 def notice_id(slot, dead):
+    if slot >= 6:
+        return 0x8C0 + (slot - 6) * 2 + (1 if dead else 0)   # 0x8C0-0x8EF
     return (NOTICE + slot * 2 if slot < 3 else 0x893 + (slot - 3) * 2) + (1 if dead else 0)
 
 

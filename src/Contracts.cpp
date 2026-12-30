@@ -647,7 +647,9 @@ namespace Contracts
 					return;
 				}
 				const auto& pick = choices[i];
-				if (pick.posted) {
+				if (Notices::Taken(a_hold) >= Notices::kTakenPerHold) {
+					Util::Notify("\"You've three of ours already. Finish one first.\"");
+				} else if (pick.posted) {
 					for (auto& c : Law::Get().contracts) {
 						if (c.done == 4 && c.target == pick.posted) {
 							c.done = 0;
@@ -940,7 +942,8 @@ namespace Contracts
 		last = a_speaker;
 		when = now;
 		// no nagging when your hands are already full
-		if (Notices::FreeSlot() != 0) {
+		auto* hold = a->GetCrimeFaction();
+		if (Notices::FreeSlot() != 0 && (!hold || Notices::Taken(hold->GetFormID()) < Notices::kTakenPerHold)) {
 			Bounties(a);
 		}
 	}

@@ -209,12 +209,13 @@ namespace Notices
 		if (!a_board || !Config::Get().bounties) {
 			return;
 		}
+		const auto hold = s.hold ? s.hold : RE::FormID{ 0x000267EA };
 		const auto posted = [&] {
-			return std::count_if(s.contracts.begin(), s.contracts.end(), [](const Law::Contract& c) { return c.done == 4; });
+			return std::count_if(s.contracts.begin(), s.contracts.end(),
+				[hold](const Law::Contract& c) { return c.done == 4 && c.hold == hold; });
 		};
 		// an empty board gets its bounties now, not at the next day's round
 		if (posted() == 0) {
-			const auto hold = s.hold ? s.hold : RE::FormID{ 0x000267EA };
 			for (int n = 0; n < 2 && FreeSlot() != 0; ++n) {
 				Contracts::Post(hold, false);
 			}
@@ -244,6 +245,13 @@ namespace Notices
 		if (auto* book = Book(c); board && book) {
 			board->RemoveItem(book, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 		}
+	}
+
+	int Taken(RE::FormID a_hold)
+	{
+		const auto& all = Law::Get().contracts;
+		return static_cast<int>(std::count_if(all.begin(), all.end(),
+			[a_hold](const Law::Contract& c) { return c.done != 4 && c.hold == a_hold; }));
 	}
 
 	int FreeSlot()
@@ -308,6 +316,12 @@ namespace Notices
 			}
 			auto* book = Book(c);
 			if (book && player->GetInventoryCounts()[book] > 0) {
+				if (Taken(c.hold) >= kTakenPerHold) {  // the note goes back on the board
+					auto* board = c.board ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.board) : nullptr;
+					player->RemoveItem(book, 1, board ? RE::ITEM_REMOVE_REASON::kStoreInContainer : RE::ITEM_REMOVE_REASON::kRemove, nullptr, board);
+					Util::Notify("You already have three bounties from this hold. Finish one first.");
+					return false;
+				}
 				c.done = 0;
 				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.", c.title, PlaceOf(c)));
 				return false;
@@ -341,14 +355,15 @@ namespace Notices
 			int  thieves = 0;
 			bool violent = false;
 			for (const auto& c : s.contracts) {
-				if (c.done == 4) {
+				if (c.done == 4 && c.hold == s.hold) {
 					thieves += c.reward == Contracts::kThiefPay ? 1 : 0;
 					violent = violent || c.reward != Contracts::kThiefPay;
 				}
 			}
 			const auto room = [] {
 				const auto& all = Law::Get().contracts;
-				return EspIds::kBountySlots - static_cast<int>(all.size()) > 2;
+				const auto  unclaimed = std::count_if(all.begin(), all.end(), [](const Law::Contract& c) { return c.done == 4; });
+				return unclaimed < 6 && EspIds::kBountySlots - static_cast<int>(all.size()) > 2;
 			};
 			for (int n = thieves; n < 2 && room(); ++n) {
 				Contracts::Post(s.hold, false);
