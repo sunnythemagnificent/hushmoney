@@ -113,7 +113,7 @@ namespace Menu
 			c |= UI::Checkbox("Pickpocketing", &v.pickpocket);
 			c |= UI::Checkbox("Trespassing", &v.trespass);
 			Hint("A pickpocket's mark can be paid. Owners and guards can't.");
-			Hint("Assault and murder are always reported.");
+			Hint("Assault and murder witnesses cost more and often refuse.");
 
 			UI::SeparatorText("Paying a fine");
 			c |= UI::Checkbox("Pay and walk free (no jail)", &v.noJailOnPayFine);

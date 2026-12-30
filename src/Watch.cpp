@@ -6,6 +6,7 @@
 // opening the dead's resting places in front of someone is a crime.
 #include "Watch.h"
 #include "Config.h"
+#include "Hush.h"
 #include "Justice.h"
 #include "Law.h"
 #include "Rates.h"
@@ -85,6 +86,18 @@ namespace Watch
 		void Carry(float a_delta)
 		{
 			std::erase_if(Law::Get().pending, [a_delta](Law::Pending& p) {
+				// while you're talking to one of them, nobody gets any closer
+				auto*       ui = RE::UI::GetSingleton();
+				auto*       topics = RE::MenuTopicManager::GetSingleton();
+				RE::FormID  talking = 0;
+				if (ui && topics && ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) {
+					if (auto ref = topics->speaker.get()) {
+						talking = ref->GetFormID();
+					}
+				}
+				if (talking && std::find(std::begin(p.witnesses), std::end(p.witnesses), talking) != std::end(p.witnesses)) {
+					return false;
+				}
 				p.left -= a_delta;
 				bool alive = false, arrived = false;
 				for (const auto id : p.witnesses) {
@@ -93,6 +106,7 @@ namespace Watch
 						continue;
 					}
 					alive = true;
+					Hush::Offer(a);
 					if (a->Is3DLoaded()) {
 						if (auto* guard = Util::NearestGuard(a, 6000.0f)) {
 							arrived = arrived || guard->GetPosition().GetDistance(a->GetPosition()) < 250.0f;
@@ -103,11 +117,16 @@ namespace Watch
 					}
 				}
 				if (!alive) {
-					Util::Notify("There's nobody left to tell.");
+					if (std::any_of(std::begin(p.witnesses), std::end(p.witnesses), [](RE::FormID id) { return id != 0; })) {
+						Util::Notify("There's nobody left to tell.");
+					}
 					return true;
 				}
 				if (!arrived && p.left > 0.0f) {
 					return false;
+				}
+				for (const auto id : p.witnesses) {
+					Hush::Withdraw(Util::ActorByID(id));
 				}
 				Law::Report(p.hold, p.gold, p.kind, p.looks, 0, p.known != 0);
 				return true;

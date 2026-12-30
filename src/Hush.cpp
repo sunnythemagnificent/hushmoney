@@ -867,6 +867,94 @@ namespace Hush
 		}
 
 		// the price of whoever you're looking at or talking to: in HM_Price (the dialogue's gold check) and the topics
+		// ---------------------------------------------------------------- witnesses to violence
+		// (their walk to a guard is Watch's; each has to be bought or talked round on their own)
+		std::unordered_set<RE::FormID> g_refused;  // said no: not asked twice
+
+		Law::Pending* FindPending(RE::Actor* a, std::size_t* a_slot = nullptr)
+		{
+			if (!a || g_refused.contains(a->GetFormID())) {
+				return nullptr;
+			}
+			for (auto& p : Law::Get().pending) {
+				for (std::size_t i = 0; i < std::size(p.witnesses); ++i) {
+					if (p.witnesses[i] == a->GetFormID()) {
+						if (a_slot) {
+							*a_slot = i;
+						}
+						return &p;
+					}
+				}
+			}
+			return nullptr;
+		}
+
+		// three times what silencing a theft of that size would cost
+		int Price(const Law::Pending& p)
+		{
+			const auto& c = Config::Get();
+			const int   n = static_cast<int>(std::lround(static_cast<double>(p.gold) * c.pricePercent / 100.0));
+			return (std::max)(n, c.minimumPrice) * 3;
+		}
+
+		void Hushed(RE::PlayerCharacter* a_player, RE::Actor* a, Law::Pending& p, std::size_t a_slot)
+		{
+			p.witnesses[a_slot] = 0;
+			Hush::Withdraw(a);
+			a->GetActorRuntimeData().boolFlags.reset(RE::Actor::BOOL_FLAGS::kAngryWithPlayer);
+			a->StopCombat();
+			Util::Papyrus(a, "ClearKeepOffsetFromActor", RE::MakeFunctionArguments());
+			a->EvaluatePackage(false, false);
+			const bool more = std::any_of(std::begin(p.witnesses), std::end(p.witnesses), [](RE::FormID id) { return id != 0; });
+			Notify(more ? fmt::format("{} will keep quiet. Others saw it too.", Name(a)) : fmt::format("{} will keep quiet.", Name(a)));
+			spdlog::info("{} will not report the violence ({} gold bounty, others left: {})", Name(a), p.gold, more);
+		}
+
+		void Unmoved(RE::Actor* a)
+		{
+			g_refused.insert(a->GetFormID());
+			Hush::Withdraw(a);
+			Notify(fmt::format("{} isn't having it, and is still going for the guards.", Name(a)));
+		}
+
+		// their pay, persuade or intimidate; a_what: -1 paying, 0 persuading, 1 intimidating, -2 refusing to pay
+		void Violence(RE::Actor* a, int a_what)
+		{
+			auto*       player = RE::PlayerCharacter::GetSingleton();
+			std::size_t slot = 0;
+			auto*       p = FindPending(a, &slot);
+			if (!player || !p) {
+				return;
+			}
+			const bool murder = p->kind == Law::Kind::kMurder;
+			const int  speech = static_cast<int>(player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech));
+			int        odds = 0;
+			if (a_what == -1) {
+				const int price = Price(*p);
+				if (player->GetGoldAmount() < price) {
+					Unmoved(a);
+					return;
+				}
+				odds = murder ? 20 : 65;
+				if (Util::Roll(0, 99) < odds) {
+					player->RemoveItem(g_gold, price, RE::ITEM_REMOVE_REASON::kRemove, nullptr, a);
+					Hushed(player, a, *p, slot);
+				} else {
+					Unmoved(a);
+				}
+				return;
+			}
+			if (a_what >= 0) {
+				odds = a_what == 0 ? 15 + speech / 2 : 25 + static_cast<int>(player->GetLevel()) * 2 - static_cast<int>(a->GetLevel());
+				odds /= murder ? 4 : 2;
+			}
+			if (Util::Roll(0, 99) < odds) {
+				Hushed(player, a, *p, slot);
+			} else {
+				Unmoved(a);
+			}
+		}
+
 		void ShowPrice()
 		{
 			RE::ObjectRefHandle focus;
@@ -895,10 +983,11 @@ namespace Hush
 			}
 
 			auto* r = FindReport(a);
-			if (!r) {
+			auto* p = r ? nullptr : FindPending(a);
+			if (!r && !p) {
 				return;
 			}
-			const int price = Price(*r);
+			const int price = r ? Price(*r) : Price(*p);
 			if (price == g_shownPrice) {
 				return;
 			}
@@ -966,6 +1055,7 @@ namespace Hush
 			Witness*        w = nullptr;
 			auto*           r = FindReport(a, &w);
 			if (!r || !w) {
+				Violence(a, -1);
 				return;
 			}
 			const int price = Price(*r);
@@ -1029,6 +1119,8 @@ namespace Hush
 			Witness*        w = nullptr;
 			if (auto* r = FindReport(a, &w); r && w) {
 				Reported(player, *r, *w);
+			} else {
+				Violence(a, -2);
 			}
 		}
 
@@ -1059,6 +1151,7 @@ namespace Hush
 				Witness*        w = nullptr;
 				auto*           r = FindReport(a, &w);
 				if (!r || !w) {
+					Violence(a, a_what);
 					return;
 				}
 				const int speech = static_cast<int>(player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech));
@@ -1156,6 +1249,7 @@ namespace Hush
 			g_reports.clear();
 			g_withheld.clear();
 			g_newCrimes.clear();
+			g_refused.clear();
 			g_silenced.clear();
 			g_quiet.clear();
 			g_seenCrimes.clear();
@@ -1295,6 +1389,33 @@ namespace Hush
 		g_shownPrice = -1;
 		g_shownBounty = -1;
 		Justice::OnLoaded();
+	}
+
+	void Offer(RE::Actor* a_who)
+	{
+		if (!a_who || !g_faction || g_refused.contains(a_who->GetFormID())) {
+			return;
+		}
+		if (!a_who->IsInFaction(g_faction)) {
+			a_who->AddToFaction(g_faction, 0);
+		}
+		Glow(a_who, Config::Get().glow);
+		// with your weapon away they calm down enough to be spoken to
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (player && !player->AsActorState()->IsWeaponDrawn()) {
+			a_who->GetActorRuntimeData().boolFlags.reset(RE::Actor::BOOL_FLAGS::kAngryWithPlayer);
+			if (a_who->IsInCombat() && a_who->GetActorRuntimeData().currentCombatTarget.get().get() == player) {
+				a_who->StopCombat();
+			}
+		}
+	}
+
+	void Withdraw(RE::Actor* a_who)
+	{
+		if (a_who && g_faction) {
+			a_who->RemoveFromFaction(g_faction);
+			Glow(a_who, false);
+		}
 	}
 
 	std::vector<RE::FormID> Waiting()

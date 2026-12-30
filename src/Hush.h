@@ -25,5 +25,9 @@ namespace Hush
 	};
 	Status Snapshot();
 
+	// someone who saw an attack or a killing and is on the way to a guard: they can be talked to and paid too
+	void Offer(RE::Actor* a_who);     // still walking: give them the lines and the glow
+	void Withdraw(RE::Actor* a_who);  // told, dropped or paid
+
 	std::vector<RE::FormID> Waiting();  // witnesses who haven't told, been paid or died
 }
