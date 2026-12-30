@@ -157,14 +157,20 @@ namespace Contracts
 			}
 		}
 
-		// somebody at a hideout; a_spread: how far from its marker
-		RE::Actor* Place(RE::TESNPC* a_base, RE::TESObjectREFR* a_marker, int a_spread)
+		// somebody at a hideout; a_spread: how far from its marker.
+		// The game sends people with nothing better to do back to where they started, and guards kill a bandit who walks
+		// into town: so they are made at the hideout's marker, never beside the player, and it is set as their home.
+		RE::Actor* Place(RE::TESNPC* a_base, RE::TESObjectREFR* a_marker, RE::BGSLocation* a_home, int a_spread)
 		{
-			auto* player = RE::PlayerCharacter::GetSingleton();
-			auto  ref = a_base ? player->PlaceObjectAtMe(a_base, true) : nullptr;
+			auto  ref = a_base ? a_marker->PlaceObjectAtMe(a_base, true) : nullptr;
 			auto* a = ref ? ref->As<RE::Actor>() : nullptr;
 			if (a) {
-				// the game's own script move: ours could leave them standing where they appeared, next to you
+				auto& rd = a->GetActorRuntimeData();
+				rd.editorLocCoord = a_marker->GetPosition();
+				rd.editorLocForm = a_marker->GetWorldspace() ? static_cast<RE::TESForm*>(a_marker->GetWorldspace()) :
+				                                               static_cast<RE::TESForm*>(a_marker->GetParentCell());
+				rd.editorLocation = a_home;
+				// spread them out (the game's own script move)
 				Util::Papyrus(a, "MoveTo",
 					RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(a_marker), static_cast<float>(Util::Roll(-a_spread, a_spread)),
 						static_cast<float>(Util::Roll(-a_spread, a_spread)), 0.0f, true));
@@ -179,7 +185,7 @@ namespace Contracts
 				return nullptr;
 			}
 			auto* base = a_serial ? Bandit(Names::Of(a_name), "Bandit Chief") : nullptr;
-			auto* a = Place(base ? base : Bandit(Names::Of(a_name)), marker, 0);
+			auto* a = Place(base ? base : Bandit(Names::Of(a_name)), marker, const_cast<RE::BGSLocation*>(a_where), 0);
 			if (a) {
 				a->SetDisplayName(a_name.c_str(), true);
 				g_placed.push_back({ a->GetFormID(), marker->GetFormID() });
@@ -194,7 +200,7 @@ namespace Contracts
 			auto*                   marker = a_where ? a_where->worldLocMarker.get().get() : nullptr;
 			const int size = a_sort == Names::kThief ? Util::Roll(1, 3) : a_sort == Names::kBrawler ? Util::Roll(2, 4) : Util::Roll(5, 7);
 			for (int i = 0; marker && i < size; ++i) {
-				if (auto* a = Place(Bandit({}), marker, 250)) {
+				if (auto* a = Place(Bandit({}), marker, const_cast<RE::BGSLocation*>(a_where), 250)) {
 					out.push_back(a->GetFormID());
 				}
 			}
