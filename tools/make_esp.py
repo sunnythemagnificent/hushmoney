@@ -339,6 +339,7 @@ def notice_id(slot, dead):
 
 
 OPTIONAL, ALLOW_REUSE, ALLOW_DEAD, STORE_TEXT, USES_TEXT = 0x2, 0x8, 0x10, 0x100, 0x4000
+PROTECTED = 0x400   # only the player can kill them
 
 
 def bounty_quest(slot):
@@ -355,7 +356,7 @@ def bounty_quest(slot):
         return (sub("ALST", u32(index)) + sub("ALID", zstr(name)) + sub("FNAM", u32(flags)) +
                 sub("VTCK", u32(0)) + sub("ALED", b""))
 
-    p += ref_alias(0, "Target", OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT)
+    p += ref_alias(0, "Target", OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT | PROTECTED)
     p += ref_alias(1, "Note", OPTIONAL | ALLOW_REUSE | STORE_TEXT | USES_TEXT)
     p += sub("ALLS", u32(2)) + sub("ALID", zstr("Place")) + sub("FNAM", u32(OPTIONAL | ALLOW_REUSE | STORE_TEXT)) + sub("ALED", b"")
     return record("QUST", fid(bounty_id(slot)), p)

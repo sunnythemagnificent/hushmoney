@@ -13,6 +13,7 @@ namespace Notices
 	int  FreeSlot();  // a bounty quest not in use, or 0
 	constexpr int kTakenPerHold = 3;
 	int  Taken(RE::FormID a_hold);  // bounties taken and not yet paid out, from that hold
-	void Start(Law::Contract& a_contract, RE::Actor* a_target, RE::BGSLocation* a_where);  // the quest behind a new bounty
+	void Start(Law::Contract& a_contract, RE::TESObjectREFR* a_target, RE::BGSLocation* a_where);  // the quest behind a new bounty
+	void Point(const Law::Contract& a_contract, RE::TESObjectREFR* a_target);
 	void Finish(const Law::Contract& a_contract, bool a_paid);
 }

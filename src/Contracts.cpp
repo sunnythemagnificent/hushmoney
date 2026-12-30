@@ -59,13 +59,40 @@ namespace Contracts
 			return camps.empty() ? nullptr : camps[Util::Roll(0, static_cast<int>(camps.size()) - 1)];
 		}
 
-		// the game's bandits: one of the right race and sex for the name when there is one
+		// the level a record fights at; 0: left to a leveled list, so unknown
+		int Level(const RE::TESNPC* a_npc)
+		{
+			for (int depth = 0; a_npc && depth < 8; ++depth) {
+				if (!a_npc->actorData.templateUseFlags.all(RE::ACTOR_BASE_DATA::TEMPLATE_USE_FLAG::kStats) || !a_npc->baseTemplateForm) {
+					return a_npc->HasPCLevelMult() ? static_cast<int>(RE::PlayerCharacter::GetSingleton()->GetLevel()) : a_npc->actorData.level;
+				}
+				a_npc = a_npc->baseTemplateForm->As<RE::TESNPC>();
+			}
+			return 0;
+		}
+
+		// the game's bandits: the strongest rank that suits your level, and of the right race and sex for the name when there is one
 		RE::TESNPC* Bandit(const Names::Who& a_who, std::string_view a_kind = "Bandit")
 		{
-			std::vector<RE::TESNPC*> all, sex, exact;
+			std::vector<std::pair<RE::TESNPC*, int>> named;
 			for (auto* npc : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::TESNPC>()) {
 				const char* n = npc ? npc->GetName() : nullptr;
-				if (!n || npc->IsUnique() || npc->IsEssential() || std::string_view(n) != a_kind) {
+				if (n && !npc->IsUnique() && !npc->IsEssential() && std::string_view(n) == a_kind) {
+					named.emplace_back(npc, Level(npc));
+				}
+			}
+			const int limit = static_cast<int>(RE::PlayerCharacter::GetSingleton()->GetLevel()) + 2;
+			int       best = 0, lowest = 0;
+			for (const auto& [npc, level] : named) {
+				if (level > 0) {
+					best = level <= limit ? (std::max)(best, level) : best;
+					lowest = lowest ? (std::min)(lowest, level) : level;
+				}
+			}
+			const int rank = best ? best : lowest;  // (0: no ranks to go by)
+			std::vector<RE::TESNPC*> all, sex, exact;
+			for (const auto& [npc, level] : named) {
+				if (rank && level != rank) {
 					continue;
 				}
 				all.push_back(npc);
@@ -148,12 +175,13 @@ namespace Contracts
 					spdlog::info("Serial killer carries {} ({:08X})", item->GetName(), item->GetFormID());
 				}
 			}
-			auto* values = a->AsActorValueOwner();
-			values->SetBaseActorValue(RE::ActorValue::kHealth, 700.0f);
-			values->SetBaseActorValue(RE::ActorValue::kStamina, 300.0f);
+			auto*       values = a->AsActorValueOwner();
+			const float level = static_cast<float>(RE::PlayerCharacter::GetSingleton()->GetLevel());
+			values->SetBaseActorValue(RE::ActorValue::kHealth, (std::min)(700.0f, 200.0f + 12.0f * level));
+			values->SetBaseActorValue(RE::ActorValue::kStamina, (std::min)(300.0f, 100.0f + 5.0f * level));
 			for (const auto skill : { RE::ActorValue::kOneHanded, RE::ActorValue::kTwoHanded, RE::ActorValue::kHeavyArmor,
 					 RE::ActorValue::kLightArmor, RE::ActorValue::kBlock }) {
-				values->SetBaseActorValue(skill, 90.0f);
+				values->SetBaseActorValue(skill, (std::min)(90.0f, 30.0f + 2.0f * level));
 			}
 		}
 
@@ -170,6 +198,12 @@ namespace Contracts
 				rd.editorLocForm = a_marker->GetWorldspace() ? static_cast<RE::TESForm*>(a_marker->GetWorldspace()) :
 				                                               static_cast<RE::TESForm*>(a_marker->GetParentCell());
 				rd.editorLocation = a_home;
+				// the game's bandits stop at level 25 or so: past that they're only made tougher
+				if (const int over = static_cast<int>(RE::PlayerCharacter::GetSingleton()->GetLevel()) - 27; over > 0) {
+					auto* values = a->AsActorValueOwner();
+					values->SetBaseActorValue(RE::ActorValue::kHealth, values->GetBaseActorValue(RE::ActorValue::kHealth) + 10.0f * over);
+				}
+				spdlog::info("Made {} ({:08X}) at level {}", Util::NameOf(a), a->GetFormID(), a->GetLevel());
 				// spread them out (the game's own script move)
 				Util::Papyrus(a, "MoveTo",
 					RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(a_marker), static_cast<float>(Util::Roll(-a_spread, a_spread)),
@@ -264,25 +298,20 @@ namespace Contracts
 			// "of Riften": the hold that wants them
 			const std::string hold = Law::HoldName(a_hold);
 			const auto        full = hold == "the hold" ? a_name : fmt::format("{} of {}", a_name, hold);
-			auto*             target = where ? Spawn(full, where, serial) : nullptr;
-			if (target && serial) {
-				Arm(target);
-			}
-			spdlog::info("Bounty asked for: slot {}, hideout {}, target {}", slot, where ? where->GetName() : "none", target != nullptr);
-			if (!target) {
+			auto*             marker = where ? where->worldLocMarker.get().get() : nullptr;
+			spdlog::info("Bounty asked for: slot {}, hideout {}", slot, marker ? where->GetName() : "none");
+			if (!marker) {
 				return false;
 			}
-			Law::Contract c;
-			c.target = target->GetFormID();
+			Law::Contract c;  // no target yet: see Appear
 			c.hold = a_hold;
 			c.alive = a_sort == kKiller || serial ? 0 : 1;
 			c.reward = Pay(a_sort);
 			c.title = full;
-			c.gang = serial ? std::vector<RE::FormID>{} : Gang(a_sort, where);  // a serial killer works alone
 			c.slot = static_cast<std::uint32_t>(slot);
 			c.done = a_posted ? 4 : 0;
 			c.posted = Util::Days();
-			Notices::Start(c, target, where);
+			Notices::Start(c, marker, where);
 			Law::Get().contracts.push_back(c);
 			if (!a_posted) {
 				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.{}", full, where->GetName(),
@@ -418,10 +447,54 @@ namespace Contracts
 			}
 		}
 
+		int SortOf(const Law::Contract& c)
+		{
+			return c.reward == kThiefPay   ? kThief :
+			       c.reward == kAssaultPay ? kBrawler :
+			       c.reward == kSerialPay  ? static_cast<int>(Names::kSerial) :
+			                                 kKiller;
+		}
+
+		// the target and their friends are only made once you're close: nothing can kill them first, and they suit your
+		// level on the day
+		void Appear(Law::Contract& c)
+		{
+			auto* where = c.place ? RE::TESForm::LookupByID<RE::BGSLocation>(c.place) : nullptr;
+			auto* marker = where ? where->worldLocMarker.get().get() : nullptr;
+			if (!marker) {
+				return;
+			}
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			bool  close = player->GetWorldspace() && player->GetWorldspace() == marker->GetWorldspace() &&
+				player->GetPosition().GetDistance(marker->GetPosition()) < 10000.0f;
+			for (auto* l = player->GetCurrentLocation(); l && !close; l = l->parentLoc) {
+				close = l == where;
+			}
+			if (!close) {
+				return;
+			}
+			const int sort = SortOf(c);
+			const bool serial = sort == static_cast<int>(Names::kSerial);
+			auto* target = Spawn(c.title, where, serial);
+			if (!target) {
+				return;
+			}
+			if (serial) {
+				Arm(target);
+			}
+			c.target = target->GetFormID();
+			c.gang = serial ? std::vector<RE::FormID>{} : Gang(sort, where);  // a serial killer works alone
+			Notices::Point(c, target);
+		}
+
 		void Targets()
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			for (auto& c : Law::Get().contracts) {
+				if (c.done == 0 && !c.target) {
+					Appear(c);
+					continue;
+				}
 				auto* a = Util::ActorByID(c.target);
 				if (!a) {
 					continue;
@@ -620,14 +693,14 @@ namespace Contracts
 			Refresh();
 			struct Choice
 			{
-				RE::FormID  posted = 0;  // already on a board
+				std::uint32_t posted = 0;  // already on a board: its slot
 				int         sort = kThief;
 				std::string name;
 			};
 			auto&                    law = Law::Get();
 			std::vector<Choice>      choices;
 			std::vector<std::string> rows;
-			const auto               add = [&](RE::FormID a_posted, int a_sort, const std::string& a_name) {
+			const auto               add = [&](std::uint32_t a_posted, int a_sort, const std::string& a_name) {
 				choices.push_back({ a_posted, a_sort, a_name });
 				const std::string hold = Law::HoldName(a_hold);
 				const auto        shown = a_posted || hold == "the hold" ? a_name : fmt::format("{} of {}", a_name, hold);
@@ -638,11 +711,8 @@ namespace Contracts
 			int thieves = 0;
 			for (const auto& c : law.contracts) {
 				if (c.done == 4) {
-					const int sort = c.reward == kThiefPay   ? kThief :
-					                 c.reward == kAssaultPay ? kBrawler :
-					                 c.reward == kSerialPay  ? static_cast<int>(Names::kSerial) :
-					                                           kKiller;
-					add(c.target, sort, c.title);
+					const int sort = SortOf(c);
+					add(c.slot, sort, c.title);
 					thieves += sort == kThief ? 1 : 0;
 				}
 			}
@@ -664,7 +734,7 @@ namespace Contracts
 					Util::Notify("\"You've three of ours already. Finish one first.\"");
 				} else if (pick.posted) {
 					for (auto& c : Law::Get().contracts) {
-						if (c.done == 4 && c.target == pick.posted) {
+						if (c.done == 4 && c.slot == pick.posted) {
 							c.done = 0;
 							Notices::Unpin(c);
 							Util::Notify(fmt::format("Bounty taken: {}.", c.title));

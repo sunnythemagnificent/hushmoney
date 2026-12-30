@@ -265,7 +265,7 @@ namespace Notices
 		return 0;
 	}
 
-	void Start(Law::Contract& c, RE::Actor* a_target, RE::BGSLocation* a_where)
+	void Start(Law::Contract& c, RE::TESObjectREFR* a_target, RE::BGSLocation* a_where)
 	{
 		auto* q = Quest(c);
 		c.place = a_where ? a_where->GetFormID() : 0;
@@ -288,6 +288,13 @@ namespace Notices
 		Text(c);
 		spdlog::info("Bounty quest {} for {}: started {}, running {}, {} objective(s)", c.slot, c.title, result, q->IsRunning(),
 			std::distance(q->objectives.begin(), q->objectives.end()));
+	}
+
+	void Point(const Law::Contract& c, RE::TESObjectREFR* a_target)  // the journal marker moves to them
+	{
+		if (auto* q = Quest(c)) {
+			q->ForceRefIntoAlias(0, a_target);
+		}
 	}
 
 	void Finish(const Law::Contract& c, bool a_paid)
