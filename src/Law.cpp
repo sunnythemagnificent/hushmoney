@@ -491,6 +491,11 @@ namespace Law
 			if (!faction) {
 				return;
 			}
+			// with a bounty already, talking to a guard is the game's arrest: it would take over the question, and closing
+			// it would count as walking off
+			if (player->GetCrimeGoldValue(faction) > 0) {
+				return;
+			}
 			const auto here = faction->GetFormID();
 			for (auto& c : g_state.cases) {
 				// a murder gone cold: new evidence opens it again
