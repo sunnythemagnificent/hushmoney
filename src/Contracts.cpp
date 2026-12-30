@@ -821,7 +821,7 @@ namespace Contracts
 		g_noHead = dh->LookupForm<RE::TESObjectARMO>(EspIds::kNoHead, EspIds::kPlugin);
 		g_scrap = dh->LookupForm<RE::TESObjectMISC>(EspIds::kScrap, EspIds::kPlugin);
 		g_bundle = dh->LookupForm<RE::TESObjectMISC>(EspIds::kBundle, EspIds::kPlugin);
-		// the sack borrows the model of a sack already in the game: one you can carry if there is one (those show in
+		// the sack borrows the model of a sack already in the game: the plain burlap ones first, then one you can carry (those show in
 		// the inventory), a container's if not
 		if (auto* misc = g_sack ? g_sack->As<RE::TESObjectMISC>() : nullptr) {
 			const auto lower = [](const char* a_text) {
@@ -837,7 +837,10 @@ namespace Contracts
 				if (a_form == g_sack || a_form == g_bundle || a_form == g_scrap || path.find("sack") == std::string::npos) {
 					return;
 				}
-				const int rank = a_rank + (path.find("flour") != std::string::npos ? 1 : 0);
+				// the game's brown burlap sacks; a flour sack (white, printed) only if there's neither
+				const int rank = path.find("miscsacksmall") != std::string::npos ? 9 :
+				                 path.find("miscsacklarge") != std::string::npos ? 8 :
+				                                                                   a_rank;
 				if (rank > best) {
 					best = rank;
 					source = a_form;
