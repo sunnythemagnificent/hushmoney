@@ -27,6 +27,8 @@ namespace Courier
 		RE::TESQuest*           g_quest = nullptr;
 		std::uint32_t           g_shown = 0;  // the case whose quest is in the journal (not saved: shown again after a load)
 		float                   g_walk = 0.0f;
+		RE::TESFaction*         g_faction = nullptr;  // shows the courier's dialogue lines
+		RE::FormID              g_leaving = 0;        // paid off: gone once the conversation closes
 
 		void OnQuest(const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
 		{
@@ -50,12 +52,17 @@ namespace Courier
 			g_shown = 0;
 		}
 
-		void Remove(Law::Case& c)
+		void Remove(RE::FormID a_courier)
 		{
-			if (auto* a = Util::ActorByID(c.courier); a && !a->IsDead()) {
+			if (auto* a = Util::ActorByID(a_courier); a && !a->IsDead()) {
 				a->Disable();
 				a->SetDelete(true);
 			}
+		}
+
+		void Remove(Law::Case& c)
+		{
+			Remove(c.courier);
 			c.courier = 0;
 		}
 
@@ -253,75 +260,51 @@ namespace Courier
 			CloseQuest(true);
 			Util::Notify(a_how);
 		}
-
-		void Meet(std::uint32_t a_case)
-		{
-			Util::Ask("\"Urgent business, friend. This dispatch has to reach the other holds.\"",
-				{ fmt::format("Buy the dispatch ({} gold)", kPrice), "Threaten them (Speech)", "Let them be" },
-				[a_case](int i) {
-					auto* player = RE::PlayerCharacter::GetSingleton();
-					for (auto& c : Law::Get().cases) {
-						if (c.id != a_case || (c.courierState != kWaiting && c.courierState != kRiding) || (i != 0 && i != 1)) {
-							continue;
-						}
-						if (i == 0 && player->GetGoldAmount() < kPrice) {
-							Util::Notify("You don't have that much.");
-							return;
-						}
-						// a murder is not easily bought off or bullied away
-						const int speech = static_cast<int>(player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech));
-						if (Util::Roll(0, 99) < (i == 0 ? 50 : speech / 3)) {
-							if (i == 0) {
-								player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), kPrice, RE::ITEM_REMOVE_REASON::kRemove,
-									nullptr, nullptr);
-							}
-							Remove(c);
-							Stopped(c, "The courier hands over the dispatch and slips away.");
-						} else {
-							Util::Notify("The courier wants no part of you.");
-							if (c.courierState == kWaiting) {
-								Leave(c, Util::Days());
-							}
-						}
-						return;
-					}
-				},
-				"Courier");
-		}
-
-		class MeetSink : public RE::BSTEventSink<RE::TESActivateEvent>
-		{
-		public:
-			RE::BSEventNotifyControl ProcessEvent(const RE::TESActivateEvent* a_event, RE::BSTEventSource<RE::TESActivateEvent>*) override
-			{
-				if (!a_event || !a_event->objectActivated || !a_event->actionRef || !a_event->actionRef->IsPlayerRef()) {
-					return RE::BSEventNotifyControl::kContinue;
-				}
-				const auto id = a_event->objectActivated->GetFormID();
-				SKSE::GetTaskInterface()->AddTask([id] {
-					auto* player = RE::PlayerCharacter::GetSingleton();
-					for (const auto& c : Law::Get().cases) {
-						auto* a = (c.courierState == kWaiting || c.courierState == kRiding) && c.courier == id ? Util::ActorByID(id) : nullptr;
-						// not while picking their pocket
-						if (a && !a->IsDead() && !player->IsSneaking()) {
-							Meet(c.id);
-						}
-					}
-				});
-				return RE::BSEventNotifyControl::kContinue;
-			}
-		};
 	}
 
 	void OnDataLoaded()
 	{
 		g_quest = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESQuest>(EspIds::kCourierQuest, EspIds::kPlugin);
-		static MeetSink sink;
-		RE::ScriptEventSourceHolder::GetSingleton()->AddEventSink<RE::TESActivateEvent>(&sink);
+		g_faction = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESFaction>(EspIds::kCourierFaction, EspIds::kPlugin);
+	}
+
+	void Answer(RE::Actor* a_courier, bool a_buy)
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		for (auto& c : Law::Get().cases) {
+			if ((c.courierState != kWaiting && c.courierState != kRiding) || c.courier != a_courier->GetFormID()) {
+				continue;
+			}
+			if (a_buy && player->GetGoldAmount() < kPrice) {
+				Util::Notify("You don't have that much.");
+				return;
+			}
+			// a murder is not easily bought off or bullied away
+			const int speech = static_cast<int>(player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech));
+			if (Util::Roll(0, 99) < (a_buy ? 50 : speech / 3)) {
+				if (a_buy) {
+					player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), kPrice, RE::ITEM_REMOVE_REASON::kRemove,
+						nullptr, nullptr);
+				}
+				g_leaving = c.courier;
+				c.courier = 0;
+				Stopped(c, "The courier hands over the dispatch and slips away.");
+			} else {
+				Util::Notify("The courier wants no part of you.");
+				if (c.courierState == kWaiting) {
+					Leave(c, Util::Days());
+				}
+			}
+			return;
+		}
 	}
 
 	void Update(float a_now)
 	{
+		if (auto* ui = RE::UI::GetSingleton(); g_leaving && ui && !ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) {
+			Remove(g_leaving);
+			g_leaving = 0;
+		}
 		auto& cases = Law::Get().cases;
 		bool  busy = std::any_of(cases.begin(), cases.end(), [](const Law::Case& c) { return c.courierState == kWaiting || c.courierState == kRiding; });
 		for (auto& c : cases) {
@@ -337,7 +320,14 @@ namespace Courier
 				continue;
 			}
 			if (c.courierState == kNotSent) {
-				if (c.spread) {
+				const auto sent = std::find_if(cases.begin(), cases.end(), [&c](const Law::Case& x) {
+					return x.id != c.id && x.kind == Law::Kind::kMurder && x.hold == c.hold && x.courierDue > 0.0f &&
+					       std::abs(x.day - c.day) < 1.0f;
+				});
+				if (sent != cases.end()) {
+					c.spread = (std::max)(c.spread, sent->spread);
+					c.courierState = kDone;
+				} else if (c.spread) {
 					c.courierState = kDone;
 				} else if (!busy && a_now - c.day > kHour) {  // one courier on the road at a time
 					Send(c, a_now);
@@ -350,6 +340,9 @@ namespace Courier
 				c.courier = 0;
 				Stopped(c, "The courier won't be delivering anything now.");
 				continue;
+			}
+			if (a && g_faction && !a->IsInFaction(g_faction)) {
+				a->AddToFaction(g_faction, 0);
 			}
 			if (a && g_shown != c.id) {
 				Show(c, a);
@@ -375,5 +368,6 @@ namespace Courier
 	{
 		g_shown = 0;
 		g_walk = 0.0f;
+		g_leaving = 0;
 	}
 }

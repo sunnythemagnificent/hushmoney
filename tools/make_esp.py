@@ -43,7 +43,7 @@ IDS = {"Quest": 0x800, "Price": 0x801, "Faction": 0x802, "Glow": 0x803, "GuardBo
        "NoHeadArgonianAA": 0x80B, "Scrap": 0x80C, "Bundle": 0x80D, "Poster": 0x80E,
        "CanTell": 0x84A, "Letter": 0x84B,
        "LetterAssault": 0x84C, "LetterGrave": 0x84D, "LetterMurder": 0x84E,
-       "AskFaction": 0x84F, "AskStage": 0x880, "NameCount": 0x881, "AskKind": 0x899}
+       "CourierFaction": 0x8BB, "AskFaction": 0x84F, "AskStage": 0x880, "NameCount": 0x881, "AskKind": 0x899}
 TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Broke's with the price)
     ("greet", "HM_Stop", "hello", None),   # what a guard says as their questioning opens
     ("pay", "HM_Pay", "top", "Here's the gold. You didn't see anything."),
@@ -71,13 +71,15 @@ TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Br
     ("qnamec", "HM_Qnamec", "top", 'It was them.'),
     ("qnamed", "HM_Qnamed", "top", 'It was them.'),
     ("qnamee", "HM_Qnamee", "top", 'It was them.'),
+    ("cbuy", "HM_Cbuy", "top", "I'll give you 1000 gold for that dispatch."),
+    ("cthreat", "HM_Cthreat", "top", "Hand over the dispatch, or else. (Intimidate)"),
 ]
 TOPIC_ID = {"pay": 0x811, "broke": 0x812, "refuse": 0x813, "bounty": 0x814,
             "charm": 0x815, "threat": 0x816, "news": 0x817, "bounts": 0x818, "turnin": 0x819, "ask": 0x81A, "tell": 0x81B,
-            "ledger": 0x85B, "qserve": 0x85C, "qwork": 0x85D, "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A, "greet": 0x89A}  # (0x810: HM_Hello, dropped)
+            "ledger": 0x85B, "qserve": 0x85C, "qwork": 0x85D, "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A, "greet": 0x89A, "cbuy": 0x8F0, "cthreat": 0x8F1}  # (0x810: HM_Hello, dropped)
 BRANCH_ID = {"pay": 0x821, "broke": 0x822, "refuse": 0x823, "bounty": 0x824,
              "charm": 0x825, "threat": 0x826, "news": 0x827, "bounts": 0x828, "turnin": 0x829, "ask": 0x82A, "tell": 0x82B,
-             "ledger": 0x86B, "qserve": 0x86C, "qwork": 0x86D, "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A}
+             "ledger": 0x86B, "qserve": 0x86C, "qwork": 0x86D, "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A, "cbuy": 0x8F2, "cthreat": 0x8F3}
 
 # INFOs: key, topic, flags, the NPC's line, emotion (type, value), seconds of silence for its voice file
 #   emotion: 0 Neutral 1 Anger 2 Disgust 3 Fear 4 Sad 5 Happy 6 Surprise
@@ -92,6 +94,7 @@ ACCUSATIONS = [  # Law::Kind's order
 ]
 INFOS = [
     *[(f"Stop{i + 1}", "greet", 0, line, (1, 50), 3.5) for i, line in enumerate(ACCUSATIONS)],
+    ("CourierHello", "greet", 0, "Urgent business, friend. This dispatch has to reach the other holds.", (0, 50), 3.5),
     ("Arrest1", "greet", 0, "You're under arrest. So how will you pay for it?", (1, 40), 3.0),
     ("Pay1", "pay", RANDOM | GOODBYE, "See what? I didn't see a thing.", (5, 30), 2.4),
     ("Pay2", "pay", RANDOM | RANDOM_END | GOODBYE, "Pleasure doing business. Our secret.", (5, 40), 2.6),
@@ -119,11 +122,14 @@ INFOS = [
     ("Qnamec1", "qnamec", GOODBYE, "We'll look into it.", (0, 40), 2.0),
     ("Qnamed1", "qnamed", GOODBYE, "We'll look into it.", (0, 40), 2.0),
     ("Qnamee1", "qnamee", GOODBYE, "We'll look into it.", (0, 40), 2.0),
+    ("Cbuy1", "cbuy", GOODBYE, "That's a lot of coin. Let me think.", (0, 50), 2.6),
+    ("Cthreat1", "cthreat", GOODBYE, "Are you threatening me?", (3, 50), 2.0),
 ]
 INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bounty1": 0x837,
            "Charm1": 0x838, "Threat1": 0x839, "News1": 0x83A, "Bounts1": 0x83B, "TurnIn1": 0x83C, "Ask1": 0x83D, "Tell1": 0x83E,
            "Ledger1": 0x87B, "Qserve1": 0x87C, "Qwork1": 0x87D, "Qdeny1": 0x870, "Qblame1": 0x871, "Qbribe1": 0x872, "Qconfess1": 0x873, "Qwalk1": 0x874, "Qnever1": 0x875, "Qnamea1": 0x876, "Qnameb1": 0x877, "Qnamec1": 0x878, "Qnamed1": 0x879, "Qnamee1": 0x87A,
-           **{f"Stop{i + 1}": 0x89B + i for i in range(6)}, "Arrest1": 0x8A1}   # (0x830-0x832: the greetings, dropped)
+           **{f"Stop{i + 1}": 0x89B + i for i in range(6)}, "Arrest1": 0x8A1,
+           "CourierHello": 0x8F4, "Cbuy1": 0x8F5, "Cthreat1": 0x8F6}   # (0x830-0x832: the greetings, dropped)
 
 
 def fid(local): return M | local
@@ -206,6 +212,8 @@ for _i, _k in enumerate(("qnamea", "qnameb", "qnamec", "qnamed", "qnamee")):
 for _i in range(len(ACCUSATIONS)):
     CONDITIONS[f"Stop{_i + 1}"] = asked(1) + ctda(GET_GLOBAL, EQ, _i, fid(IDS["AskKind"]))
 CONDITIONS["Arrest1"] = asked(3)
+for _k in ("CourierHello", "cbuy", "cthreat"):   # the speaker is the dispatch rider
+    CONDITIONS[_k] = ctda(GET_IN_FACTION, EQ, 1, fid(IDS["CourierFaction"]))
 
 
 # ================================================================== the records
@@ -268,6 +276,11 @@ def quest():
 def ask_faction():   # hidden, like the witnesses': only a flag the dialogue checks
     p = sub("EDID", zstr("HM_AskingFaction")) + sub("DATA", u32(0x1)) + sub("CRVA", b"\0" * 20)
     return record("FACT", fid(IDS["AskFaction"]), p)
+
+
+def courier_faction():   # hidden too: marks the dispatch rider
+    p = sub("EDID", zstr("HM_CourierFaction")) + sub("DATA", u32(0x1)) + sub("CRVA", b"\0" * 20)
+    return record("FACT", fid(IDS["CourierFaction"]), p)
 
 
 def faction():
@@ -492,7 +505,7 @@ def build(life_detected):
     COUNT = 0
     armor, addons = headless()
     globs = price_global() + guard_bounty_global() + flag_global("Interview", "HM_Interview") + flag_global("TurnIn", "HM_CanTurnIn") + flag_global("CanTell", "HM_CanTell") + flag_global("AskStage", "HM_AskStage") + flag_global("NameCount", "HM_NameCount") + flag_global("AskKind", "HM_AskKind")
-    body = (group("GLOB", globs) + group("FACT", faction() + ask_faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack() + clue_item("Scrap", "HM_Scrap", "Torn Scrap", 0) +
+    body = (group("GLOB", globs) + group("FACT", faction() + ask_faction() + courier_faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack() + clue_item("Scrap", "HM_Scrap", "Torn Scrap", 0) +
                                                                           clue_item("Bundle", "HM_Bundle", "Bundle of Stolen Goods", 75)) +
             group("ACTI", poster()) +
             group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True)) + letters()) +

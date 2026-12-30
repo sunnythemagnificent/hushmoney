@@ -7,6 +7,7 @@ namespace Courier
 {
 	void OnDataLoaded();
 	void Update(float a_now);
+	void Answer(RE::Actor* a_courier, bool a_buy);  // a dialogue line said to them
 	void Drop(Law::Case& a_case);  // the case is over: nobody needs telling
 	void Revert();
 }

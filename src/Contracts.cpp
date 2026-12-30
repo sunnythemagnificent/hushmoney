@@ -542,6 +542,19 @@ namespace Contracts
 				if (!a || a->IsDisabled() || a->GetPosition().GetDistance({ b.x, b.y, b.z }) > 1200.0f) {
 					return true;
 				}
+				// another body from the same killing is the same case, only worse
+				for (auto& x : Law::Get().cases) {
+					if (x.kind != Law::Kind::kMurder || x.hold != b.hold || x.innocent || !Law::Open(x) || x.place != b.place ||
+						std::abs(a_now - x.day) > 0.25f) {
+						continue;
+					}
+					++x.victims;
+					x.bounty += b.hold == 0x28170 ? 1500 : 1000;
+					x.suspicion += 15.0f;
+					Util::Notify(fmt::format("Another body has been found: the guards now call it {} {}.", x.victims == 2 ? "a" : "the",
+						Law::Headline(x)));
+					return true;
+				}
 				Law::Case c;
 				c.id = Law::Get().nextId++;
 				c.hold = b.hold;

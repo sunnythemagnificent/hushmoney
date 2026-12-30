@@ -27,6 +27,7 @@
 #include "Config.h"
 #include "EspIds.h"
 #include "Contracts.h"
+#include "Courier.h"
 #include "Plant.h"
 #include "Talk.h"
 #include "Rates.h"
@@ -1144,6 +1145,8 @@ namespace Hush
 				Contracts::Interview(a);
 			} else if (a_what == 6) {
 				Plant::Tell(a);
+			} else if (a_what == 8 || a_what == 9) {
+				Courier::Answer(a, a_what == 8);
 			} else if (a_what >= 10) {
 				Talk::Said(a_what);
 			} else {
@@ -1361,7 +1364,7 @@ namespace Hush
 		g_interview = local(EspIds::kInterview) ? local(EspIds::kInterview)->As<RE::TESGlobal>() : nullptr;
 		g_turnIn = local(EspIds::kTurnIn) ? local(EspIds::kTurnIn)->As<RE::TESGlobal>() : nullptr;
 		g_canTell = local(EspIds::kCanTell) ? local(EspIds::kCanTell)->As<RE::TESGlobal>() : nullptr;
-		g_actions = { { id(EspIds::kInfoCharm1), 0 }, { id(EspIds::kInfoLedger1), 7 }, { id(EspIds::kInfoQserve1), 16 }, { id(EspIds::kInfoQwork1), 17 }, { id(EspIds::kInfoThreat1), 1 }, { id(EspIds::kInfoNews1), 2 },
+		g_actions = { { id(EspIds::kInfoCbuy1), 8 }, { id(EspIds::kInfoCthreat1), 9 }, { id(EspIds::kInfoCharm1), 0 }, { id(EspIds::kInfoLedger1), 7 }, { id(EspIds::kInfoQserve1), 16 }, { id(EspIds::kInfoQwork1), 17 }, { id(EspIds::kInfoThreat1), 1 }, { id(EspIds::kInfoNews1), 2 },
 			{ id(EspIds::kInfoBounts1), 3 }, { id(EspIds::kInfoTurnIn1), 4 }, { id(EspIds::kInfoAsk1), 5 },
 			{ id(EspIds::kInfoTell1), 6 },
 			{ id(EspIds::kInfoQdeny1), 10 }, { id(EspIds::kInfoQblame1), 11 }, { id(EspIds::kInfoQbribe1), 12 },
