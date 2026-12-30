@@ -402,6 +402,25 @@ def letters():
     return out
 
 
+CULPRIT_QUEST = 0x8A2
+
+
+def culprit_quest():   # you're accused of something you didn't do: ask around, then hunt them down
+    p = (sub("EDID", zstr("HM_Culprit")) + sub("FULL", zstr("Clear My Name")) +
+         sub("DNAM", u16(0x0008) + u8(60) + u8(0xFF) + u32(0) + u32(8)) + sub("NEXT", b""))
+    p += sub("INDX", u16(10) + u8(0) + u8(0)) + sub("QSDT", u8(0)) + sub("CNAM", zstr(
+        "I'm being blamed for something I didn't do. People may have seen who did: I should ask around, and find them. "
+        "Bringing them down, or taking back what they stole, clears my name."))
+    p += sub("QOBJ", u16(10)) + sub("FNAM", u32(0)) + sub("NNAM", zstr("Ask people who did it"))
+    p += sub("QOBJ", u16(20)) + sub("FNAM", u32(0)) + sub("NNAM", zstr("Ask where the stranger went"))
+    p += sub("QOBJ", u16(30)) + sub("FNAM", u32(0)) + sub("NNAM", zstr("Hunt down the stranger"))
+    p += sub("QSTA", i32(0) + u32(0))   # only once you know where
+    p += sub("ANAM", u32(1))
+    p += (sub("ALST", u32(0)) + sub("ALID", zstr("Target")) + sub("FNAM", u32(OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT)) +
+          sub("VTCK", u32(0)) + sub("ALED", b""))
+    return record("QUST", fid(CULPRIT_QUEST), p)
+
+
 def notice(slot, dead):
     terms = ("Dead or alive. Bring them, or their head, to any hold guard." if dead else
              "Wanted alive, to stand trial. Bring them to any hold guard.\nHalf pay if they die.")
@@ -474,8 +493,8 @@ def build(life_detected):
             group("ACTI", poster()) +
             group("BOOK", b"".join(notice(i, d) for i in range(BOUNTY_SLOTS) for d in (False, True)) + letters()) +
             group("ARMA", addons) + group("ARMO", armor) +
-            group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS)) + courier_quest() + witness_quest()) + group("DLBR", branches()))
-    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), notice_id(BOUNTY_SLOTS - 1, True), COURIER_QUEST, WITNESS_QUEST])
+            group("DIAL", dialogue()) + group("QUST", quest() + b"".join(bounty_quest(i) for i in range(BOUNTY_SLOTS)) + courier_quest() + witness_quest() + culprit_quest()) + group("DLBR", branches()))
+    top_id = max([*IDS.values(), *TOPIC_ID.values(), *BRANCH_ID.values(), *INFO_ID.values(), notice_id(BOUNTY_SLOTS - 1, True), COURIER_QUEST, WITNESS_QUEST, CULPRIT_QUEST])
     hedr = struct.pack("<fiI", 1.70, COUNT, top_id + 1)
     tes4 = (sub("HEDR", hedr) + sub("CNAM", zstr("evodube")) +
             sub("SNAM", zstr("Sneakthief: crime and law, built on Hush Money by evodube")) +
@@ -517,6 +536,7 @@ def write_ids():
     lines.append(f"\tinline constexpr RE::FormID kNotices[] = {{ {notes} }};  // per slot: alive, dead or alive")
     lines.append(f"\tinline constexpr RE::FormID kCourierQuest = 0x{COURIER_QUEST:X};")
     lines.append(f"\tinline constexpr RE::FormID kWitnessQuest = 0x{WITNESS_QUEST:X};")
+    lines.append(f"\tinline constexpr RE::FormID kCulpritQuest = 0x{CULPRIT_QUEST:X};")
     lines.append(f"\tinline constexpr int kBountySlots = {BOUNTY_SLOTS};")
     lines += ["", "\t// Skyrim.esm", f"\tinline constexpr RE::FormID kGold = 0x{GOLD:06X};  // Gold001", f"\tinline constexpr RE::FormID kGuardFaction = 0x{GUARD_FACTION:06X};  // IsGuardFaction", "}", ""]
     open(os.path.join(ROOT, "src", "EspIds.h"), "w", newline="\n").write("\n".join(lines))

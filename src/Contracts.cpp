@@ -361,7 +361,7 @@ namespace Contracts
 					s.scrap = ref->GetFormID();
 				}
 			}
-			Util::Notify(fmt::format("Word is going round: {}. The description sounds a lot like you.", Law::Headline(c)));
+			Util::Notify(fmt::format("Word is going round: {}. The description sounds a lot like you. Ask around to find who did it.", Law::Headline(c)));
 		}
 
 		void Culprits()
@@ -402,7 +402,7 @@ namespace Contracts
 				auto* culprit = c.innocent && c.stage != Law::Stage::kClosed ? Util::ActorByID(c.culprit) : nullptr;
 				if (culprit) {
 					c.clues = (std::max)(c.clues, 2u);
-					auto* location = culprit->GetCurrentLocation();
+					auto* location = culprit->GetActorRuntimeData().editorLocation;
 					Util::Ask(fmt::format("A torn scrap, dropped in a hurry. A scrawl reads, \"...{}... lie low at {}...\"", Util::NameOf(culprit),
 								  location && location->GetName() && *location->GetName() ? location->GetName() : "the camp"),
 						{ "Keep that in mind" }, [](int) {}, "A torn scrap");
@@ -1003,19 +1003,17 @@ namespace Contracts
 			}
 			g_asked.insert(a_who->GetFormID());
 			auto* culprit = Util::ActorByID(c.culprit);
-			if (!culprit || Util::Roll(0, 99) < 35) {
+			if (!culprit || Util::Roll(0, 99) >= 20) {   // one in five knows anything: it takes some asking
 				Util::Notify("\"Didn't see a thing.\"");
 				return;
 			}
 			++c.clues;
 			if (c.clues == 1) {
 				Util::Notify(fmt::format("\"A stranger, about your build, dressed much like you. I heard the name {}.\"", Util::NameOf(culprit)));
-			} else if (c.clues == 2) {
-				Util::Notify("\"They left in a hurry and dropped a scrap of a map. Bandit country.\"");
 			} else {
-				auto* location = culprit->GetCurrentLocation();
-				Util::Notify(fmt::format("\"I followed the trail a way. It leads to {}.\"",
-					location && location->GetName() && *location->GetName() ? location->GetName() : "a camp out in the wilds"));
+				auto* location = culprit->GetActorRuntimeData().editorLocation;
+				Util::Notify(fmt::format("\"I saw which way {} went. Try {}.\"", Util::NameOf(culprit),
+					location && location->GetName() && *location->GetName() ? location->GetName() : "the camps out in the wilds"));
 			}
 			return;
 		}

@@ -41,6 +41,70 @@ namespace Marks
 			return ids;
 		}
 
+		// ------------------------------------------------- clearing your name
+		RE::TESQuest*  g_culprit = nullptr;
+		std::int32_t   g_step = 0;  // the objective showing
+
+		void OnCulprit(const char* a_fn, RE::BSScript::IFunctionArguments* a_args)
+		{
+			Util::Method(static_cast<RE::VMTypeID>(RE::TESQuest::FORMTYPE), g_culprit, "Quest", a_fn, a_args);
+		}
+
+		void Culprit()
+		{
+			if (!g_culprit) {
+				return;
+			}
+			const Law::Case* open = nullptr;
+			for (const auto& c : Law::Get().cases) {
+				if (c.innocent && c.stage != Law::Stage::kClosed && c.stage != Law::Stage::kCold) {
+					open = &c;
+					break;
+				}
+			}
+			auto* a = open ? Util::ActorByID(open->culprit) : nullptr;
+			if (!a) {
+				if (g_culprit->IsRunning()) {
+					g_culprit->Stop();
+				}
+				g_step = 0;
+				return;
+			}
+			const std::int32_t step = open->clues >= 2 ? 30 : open->clues == 1 ? 20 : 10;
+			if (step == g_step && g_culprit->IsRunning()) {
+				return;
+			}
+			if (!g_culprit->IsRunning()) {
+				g_culprit->Reset();
+				bool result = false;
+				g_culprit->EnsureQuestStarted(result, true);
+				OnCulprit("SetCurrentStageID", RE::MakeFunctionArguments(std::int32_t{ 10 }));
+				OnCulprit("SetActive", RE::MakeFunctionArguments(true));
+				g_step = 0;
+			}
+			g_culprit->ForceRefIntoAlias(0, a);
+			const std::string name = Util::NameOf(a);
+			auto*             home = a->GetActorRuntimeData().editorLocation;
+			const char*       place = home && home->GetName() && *home->GetName() ? home->GetName() : "a camp in the wilds";
+			for (auto* o : g_culprit->objectives) {
+				if (!o) {
+					continue;
+				}
+				if (o->index == 20) {
+					o->displayText = fmt::format("Ask where {} went", name).c_str();
+				} else if (o->index == 30) {
+					o->displayText = fmt::format("Hunt down {} at {}", name, place).c_str();
+				}
+			}
+			for (std::int32_t done = 10; done < step; done += 10) {
+				if (g_step == done) {
+					OnCulprit("SetObjectiveCompleted", RE::MakeFunctionArguments(std::int32_t{ done }, true));
+				}
+			}
+			OnCulprit("SetObjectiveDisplayed", RE::MakeFunctionArguments(std::int32_t{ step }, true, false));
+			g_step = step;
+		}
+
 		void Put(std::size_t a_slot, RE::Actor* a)
 		{
 			g_slot[a_slot] = a->GetFormID();
@@ -58,10 +122,12 @@ namespace Marks
 	void OnDataLoaded()
 	{
 		g_quest = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESQuest>(EspIds::kWitnessQuest, EspIds::kPlugin);
+		g_culprit = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESQuest>(EspIds::kCulpritQuest, EspIds::kPlugin);
 	}
 
 	void Update()
 	{
+		Culprit();
 		if (!g_quest) {
 			return;
 		}
@@ -106,5 +172,6 @@ namespace Marks
 	void Revert()
 	{
 		std::fill(std::begin(g_slot), std::end(g_slot), 0);
+		g_step = 0;
 	}
 }

@@ -87,6 +87,7 @@ namespace EspIds
 	inline constexpr RE::FormID kNotices[] = { 0x843, 0x844, 0x845, 0x846, 0x847, 0x848, 0x893, 0x894, 0x895, 0x896, 0x897, 0x898 };  // per slot: alive, dead or alive
 	inline constexpr RE::FormID kCourierQuest = 0x849;
 	inline constexpr RE::FormID kWitnessQuest = 0x882;
+	inline constexpr RE::FormID kCulpritQuest = 0x8A2;
 	inline constexpr int kBountySlots = 6;
 
 	// Skyrim.esm
