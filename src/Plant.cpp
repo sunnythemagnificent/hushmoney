@@ -273,7 +273,6 @@ namespace Plant
 			g_letters[i] = dh->LookupForm<RE::TESObjectBOOK>(EspIds::kLetter + i, EspIds::kPlugin);
 			if (g_letters[i] && like) {
 				g_letters[i]->SetModel(like->GetModel());
-				g_letters[i]->inventoryModel = like->inventoryModel;
 			}
 		}
 		static PlantSink sink;

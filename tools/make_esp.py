@@ -34,6 +34,7 @@ M = 0x01000000            # one master (Skyrim.esm): our records are 01xxxxxx in
 PLAYER_REF = 0x00000014
 GOLD = 0x0000000F                 # Gold001
 GUARD_FACTION = 0x00086EEE        # IsGuardFaction (every hold guard)
+HIGH_POLY_NOTE = 0x00097788      # STAT HighPolyNote: what's held up to the screen when a paper is read
 LIFE_DETECTED = 0x00000146        # EFSH LifeDetected (Detect Life's glow)
 GOLD_GRADIENT = "Effects\\Gradients\\GradTurnMagic.dds"   # Turn Undead's golden palette
 
@@ -415,7 +416,7 @@ def letters():
         text = f"<font face='$HandwrittenFont'>\nYou know the face. {words}</font>"
         p = (sub("EDID", zstr("HM_" + key)) + sub("OBND", b"\0" * 12) + sub("FULL", zstr("A Letter")) +
              sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DESC", zstr(text)) +
-             sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("CNAM", zstr("")))
+             sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("INAM", u32(HIGH_POLY_NOTE)) + sub("CNAM", zstr("")))
         out += record("BOOK", fid(IDS[key]), p)
     return out
 
@@ -446,7 +447,7 @@ def notice(slot, dead):
             "\n\nTake this notice to accept.</font>")
     p = (sub("EDID", zstr(f"HM_Notice{slot + 1}{'Dead' if dead else 'Alive'}")) + sub("OBND", b"\0" * 12) +
          sub("FULL", zstr("Bounty Notice")) + sub("MODL", zstr("Clutter\\Common\\Sack.nif")) + sub("DESC", zstr(text)) +
-         sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("CNAM", zstr("")))
+         sub("DATA", u8(0) + u8(255) + u16(0) + i32(-1) + u32(0) + f32(0)) + sub("INAM", u32(HIGH_POLY_NOTE)) + sub("CNAM", zstr("")))
     return record("BOOK", fid(notice_id(slot, dead)), p)
 
 

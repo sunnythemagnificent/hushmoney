@@ -32,6 +32,11 @@ for formid, (tag, fields) in records.items():
             if ref >> 24 == 1 and ref not in records:
                 problems.append(f"{tag} {formid:08X} {name} points at {ref:08X}, which isn't there")
 
+# a book or paper with no Inventory Art crashes the game when it's read
+for formid, (tag, fields) in records.items():
+    if tag == "BOOK" and dict(fields).get("INAM") != struct.pack("<I", 0x00097788):
+        problems.append(f"BOOK {formid:08X} has no Inventory Art (HighPolyNote)")
+
 # what the DLL looks up
 WANT = {"Quest": "QUST", "BountyQuests": "QUST", "CourierQuest": "QUST", "WitnessQuest": "QUST", "CulpritQuest": "QUST",
         "Price": "GLOB", "GuardBounty": "GLOB", "AskStage": "GLOB", "NameCount": "GLOB", "AskKind": "GLOB",

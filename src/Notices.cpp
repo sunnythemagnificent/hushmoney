@@ -212,7 +212,6 @@ namespace Notices
 			g_books[i] = dh->LookupForm<RE::TESObjectBOOK>(EspIds::kNotices[i], EspIds::kPlugin);
 			if (g_books[i] && like) {
 				g_books[i]->SetModel(like->GetModel());
-				g_books[i]->inventoryModel = like->inventoryModel;
 			}
 		}
 	}
