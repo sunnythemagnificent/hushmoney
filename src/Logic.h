@@ -2,6 +2,9 @@
 // Sums with nothing of the game in them, so tests/logic_test.cpp can check them without it.
 #pragma once
 #include <algorithm>
+#include <cctype>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace Logic
@@ -18,6 +21,24 @@ namespace Logic
 			}
 		}
 		return best ? best : lowest;
+	}
+
+	// Whether a line said to an innkeeper is the game's own question about work or rumours. a_plugin is where its topic
+	// comes from: other mods' lines ("is there any work for a hunter") are theirs to answer.
+	inline bool AsksForWork(std::string_view a_plugin, std::string a_said)
+	{
+		const auto lower = [](std::string& s) {
+			std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		};
+		std::string plugin{ a_plugin };
+		lower(plugin);
+		lower(a_said);
+		if (plugin != "skyrim.esm" && plugin != "update.esm" && plugin != "dawnguard.esm" && plugin != "hearthfires.esm" &&
+			plugin != "dragonborn.esm") {
+			return false;
+		}
+		return a_said.find("work") != std::string::npos || a_said.find("rumor") != std::string::npos ||
+		       a_said.find("rumour") != std::string::npos;
 	}
 
 	// the bounty that goes on when a case is pinned on you

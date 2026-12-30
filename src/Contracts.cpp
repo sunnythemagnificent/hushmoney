@@ -1047,9 +1047,9 @@ namespace Contracts
 			!Config::Get().innkeeperWork || !Config::Get().bounties) {
 			return;
 		}
-		std::string said = topics->lastSelectedDialogue->topicText.c_str();
-		std::transform(said.begin(), said.end(), said.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		if (said.find("work") == std::string::npos && said.find("rumor") == std::string::npos && said.find("rumour") == std::string::npos) {
+		auto*       topic = topics->lastSelectedDialogue->parentTopic;
+		const auto* plugin = topic ? topic->GetFile(0) : nullptr;
+		if (!plugin || !Logic::AsksForWork(plugin->GetFilename(), topics->lastSelectedDialogue->topicText.c_str())) {
 			return;
 		}
 		// (an answer of several lines raises the event for each: offer once)

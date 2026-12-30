@@ -34,6 +34,11 @@ int main()
 	CHECK(Logic::WantedGold(40, 0, false, false, true), 50);
 	CHECK(Logic::WantedGold(0, 4, true, false, true), 0);
 
+	CHECK(Logic::AsksForWork("Skyrim.esm", "Heard any rumors lately?"), true);
+	CHECK(Logic::AsksForWork("Dragonborn.esm", "Any work around here?"), true);
+	CHECK(Logic::AsksForWork("HuntHold.esp", "Is there any work for a hunter?"), false);
+	CHECK(Logic::AsksForWork("Skyrim.esm", "I'd like to rent a room."), false);
+
 	if (!failures) {
 		std::puts("all logic checks passed");
 	}
