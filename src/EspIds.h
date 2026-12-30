@@ -18,6 +18,7 @@ namespace EspIds
 	inline constexpr RE::FormID kScrap = 0x80C;
 	inline constexpr RE::FormID kBundle = 0x80D;
 	inline constexpr RE::FormID kPoster = 0x80E;
+	inline constexpr RE::FormID kCourierFaction = 0x8BB;
 	inline constexpr RE::FormID kCanTell = 0x84A;
 	inline constexpr RE::FormID kLetter = 0x84B;
 	inline constexpr RE::FormID kAskFaction = 0x84F;
