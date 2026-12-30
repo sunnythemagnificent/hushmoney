@@ -166,7 +166,6 @@ namespace Courier
 
 		void Send(Law::Case& c, float a_now)
 		{
-			auto* player = RE::PlayerCharacter::GetSingleton();
 			auto* marker = c.marker ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.marker) : nullptr;
 			if (!marker) {  // the scene's marker is gone: they start from the hold's town
 				if (const auto* road = RoadFrom(c.hold)) {
@@ -175,7 +174,7 @@ namespace Courier
 				}
 			}
 			auto* base = marker ? Base() : nullptr;
-			auto  ref = base ? player->PlaceObjectAtMe(base, true) : nullptr;
+			auto  ref = base ? marker->PlaceObjectAtMe(base, true) : nullptr;
 			auto* a = ref ? ref->As<RE::Actor>() : nullptr;
 			if (!a) {
 				spdlog::warn("No courier for case {} (marker {}, base {}): word goes by itself", c.id, marker != nullptr, base != nullptr);
@@ -183,6 +182,10 @@ namespace Courier
 				c.courierDue = a_now + 6.0f * kHour;
 				return;
 			}
+			auto& rd = a->GetActorRuntimeData();
+			rd.editorLocCoord = marker->GetPosition();
+			rd.editorLocForm = marker->GetWorldspace() ? static_cast<RE::TESForm*>(marker->GetWorldspace()) :
+			                                             static_cast<RE::TESForm*>(marker->GetParentCell());
 			a->MoveTo(marker);
 			a->SetDisplayName("Courier", true);
 			a->AsActorValueOwner()->SetActorValue(RE::ActorValue::kAggression, 0.0f);

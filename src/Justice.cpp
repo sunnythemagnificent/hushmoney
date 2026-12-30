@@ -387,6 +387,7 @@ namespace Justice
 						Util::Notify("\"Never saw you.\"");
 						if (h) {
 							h->Disable();
+							h->SetDelete(true);
 						}
 						return;
 					} else {
@@ -395,6 +396,7 @@ namespace Justice
 					}
 					if (h) {
 						h->Disable();
+						h->SetDelete(true);
 					}
 				}, "Bounty hunter", Util::kAskAgain);
 		}

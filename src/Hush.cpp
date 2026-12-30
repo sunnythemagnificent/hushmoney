@@ -1031,6 +1031,9 @@ namespace Hush
 				ShowPrice();
 			}
 			Law::Update(a_delta);
+			if (Law::Get().pending.empty()) {
+				g_refused.clear();  // a "no" holds for that one crime, not for ever
+			}
 			ShowTopics();
 		}
 

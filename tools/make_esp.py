@@ -434,7 +434,7 @@ def culprit_quest():   # you're accused of something you didn't do: ask around, 
     p += sub("QOBJ", u16(30)) + sub("FNAM", u32(0)) + sub("NNAM", zstr("Hunt down the stranger"))
     p += sub("QSTA", i32(0) + u32(0))   # only once you know where
     p += sub("ANAM", u32(1))
-    p += (sub("ALST", u32(0)) + sub("ALID", zstr("Target")) + sub("FNAM", u32(OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT)) +
+    p += (sub("ALST", u32(0)) + sub("ALID", zstr("Target")) + sub("FNAM", u32(OPTIONAL | ALLOW_REUSE | ALLOW_DEAD | STORE_TEXT | PROTECTED)) +
           sub("VTCK", u32(0)) + sub("ALED", b""))
     return record("QUST", fid(CULPRIT_QUEST), p)
 

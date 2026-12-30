@@ -4,6 +4,7 @@
 #include "EspIds.h"
 #include "Justice.h"
 #include "Law.h"
+#include "Logic.h"
 #include "Names.h"
 #include "Notices.h"
 #include "Util.h"
@@ -12,6 +13,7 @@ namespace Contracts
 {
 	namespace
 	{
+		constexpr RE::FormID kXMarker = 0x3B;
 		RE::TESBoundObject* g_sack = nullptr;
 		RE::TESObjectARMO*  g_noHead = nullptr;
 		RE::TESBoundObject* g_scrap = nullptr;
@@ -74,22 +76,24 @@ namespace Contracts
 		// the game's bandits: the strongest rank that suits your level, and of the right race and sex for the name when there is one
 		RE::TESNPC* Bandit(const Names::Who& a_who, std::string_view a_kind = "Bandit")
 		{
+			// the game names each rank of bandit differently, weakest first
+			static constexpr std::string_view ranks[] = { "Bandit", "Bandit Outlaw", "Bandit Thug", "Bandit Highwayman",
+				"Bandit Plunderer", "Bandit Marauder" };
 			std::vector<std::pair<RE::TESNPC*, int>> named;
+			std::vector<int>                         levels;
 			for (auto* npc : RE::TESDataHandler::GetSingleton()->GetFormArray<RE::TESNPC>()) {
 				const char* n = npc ? npc->GetName() : nullptr;
-				if (n && !npc->IsUnique() && !npc->IsEssential() && std::string_view(n) == a_kind) {
+				if (!n || npc->IsUnique() || npc->IsEssential()) {
+					continue;
+				}
+				const std::string_view name = n;
+				if (name == a_kind || (a_kind == "Bandit" && std::find(std::begin(ranks), std::end(ranks), name) != std::end(ranks))) {
 					named.emplace_back(npc, Level(npc));
+					levels.push_back(named.back().second);
 				}
 			}
-			const int limit = static_cast<int>(RE::PlayerCharacter::GetSingleton()->GetLevel()) + 2;
-			int       best = 0, lowest = 0;
-			for (const auto& [npc, level] : named) {
-				if (level > 0) {
-					best = level <= limit ? (std::max)(best, level) : best;
-					lowest = lowest ? (std::min)(lowest, level) : level;
-				}
-			}
-			const int rank = best ? best : lowest;  // (0: no ranks to go by)
+			// (0: no ranks to go by, as with the chiefs, whom the game levels itself)
+			const int rank = Logic::PickRank(levels, static_cast<int>(RE::PlayerCharacter::GetSingleton()->GetLevel()));
 			std::vector<RE::TESNPC*> all, sex, exact;
 			for (const auto& [npc, level] : named) {
 				if (rank && level != rank) {
@@ -111,9 +115,9 @@ namespace Contracts
 		// a dungeon anywhere but the hold that wants them
 		RE::BGSLocation* Lair(RE::FormID a_hold)
 		{
-			static const std::pair<RE::FormID, const char*> holds[] = { { 0x000267EA, "Whiterun Hold" }, { 0x000267E3, "Eastmarch" },
-				{ 0x00029DB0, "Haafingar" }, { 0x0002816B, "The Rift" }, { 0x0002816C, "The Reach" }, { 0x0002816D, "Hjaalmarch" },
-				{ 0x0002816E, "The Pale" }, { 0x0002816F, "Winterhold" }, { 0x00028170, "Falkreath Hold" } };
+			static const std::pair<RE::FormID, const char*> holds[] = { { 0x000267EA, "Whiterun" }, { 0x000267E3, "Eastmarch" },
+				{ 0x00029DB0, "Haafingar" }, { 0x0002816B, "the Rift" }, { 0x0002816C, "the Reach" }, { 0x0002816D, "Hjaalmarch" },
+				{ 0x0002816E, "the Pale" }, { 0x0002816F, "Winterhold" }, { 0x00028170, "Falkreath" } };
 			const char* own = "";
 			for (const auto& [id, name] : holds) {
 				own = id == a_hold ? name : own;
@@ -245,6 +249,14 @@ namespace Contracts
 		using Names::kBrawler;
 		using Names::kKiller;
 
+		void Delete(RE::FormID a_ref)
+		{
+			if (auto* ref = a_ref ? RE::TESForm::LookupByID<RE::TESObjectREFR>(a_ref) : nullptr) {
+				ref->Disable();
+				ref->SetDelete(true);
+			}
+		}
+
 		std::int32_t Pay(int a_sort)
 		{
 			return a_sort == kThief ? kThiefPay : a_sort == kBrawler ? kAssaultPay : a_sort == Names::kSerial ? kSerialPay : kMurderPay;
@@ -304,6 +316,12 @@ namespace Contracts
 				return false;
 			}
 			Law::Contract c;  // no target yet: see Appear
+			auto*         xmarker = RE::TESForm::LookupByID<RE::TESBoundObject>(kXMarker);
+			auto          stand = xmarker ? marker->PlaceObjectAtMe(xmarker, true) : nullptr;
+			if (stand) {
+				stand->SetDisplayName(full.c_str(), true);
+				c.target = stand->GetFormID();
+			}
 			c.hold = a_hold;
 			c.alive = a_sort == kKiller || serial ? 0 : 1;
 			c.reward = Pay(a_sort);
@@ -311,7 +329,7 @@ namespace Contracts
 			c.slot = static_cast<std::uint32_t>(slot);
 			c.done = a_posted ? 4 : 0;
 			c.posted = Util::Days();
-			Notices::Start(c, marker, where);
+			Notices::Start(c, stand ? stand.get() : marker, where);
 			Law::Get().contracts.push_back(c);
 			if (!a_posted) {
 				Util::Notify(fmt::format("Bounty taken: {}, last seen at {}.{}", full, where->GetName(),
@@ -455,6 +473,14 @@ namespace Contracts
 			                                 kKiller;
 		}
 
+		// the invisible marker standing in for a target who isn't made yet, or null
+		RE::TESObjectREFR* StandIn(const Law::Contract& c)
+		{
+			auto* ref = c.target ? RE::TESForm::LookupByID<RE::TESObjectREFR>(c.target) : nullptr;
+			auto* base = ref ? ref->GetBaseObject() : nullptr;
+			return base && base->GetFormID() == kXMarker ? ref : nullptr;
+		}
+
 		// the target and their friends are only made once you're close: nothing can kill them first, and they suit your
 		// level on the day
 		void Appear(Law::Contract& c)
@@ -482,6 +508,7 @@ namespace Contracts
 			if (serial) {
 				Arm(target);
 			}
+			Delete(c.target);
 			c.target = target->GetFormID();
 			c.gang = serial ? std::vector<RE::FormID>{} : Gang(sort, where);  // a serial killer works alone
 			Notices::Point(c, target);
@@ -491,7 +518,7 @@ namespace Contracts
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			for (auto& c : Law::Get().contracts) {
-				if (c.done == 0 && !c.target) {
+				if (c.done == 0 && (!c.target || StandIn(c))) {
 					Appear(c);
 					continue;
 				}
@@ -639,6 +666,14 @@ namespace Contracts
 				c.y = b.y;
 				c.z = b.z;
 				c.place = b.place;
+				if (auto* cell = a->GetParentCell()) {
+					c.cell = cell->GetFormID();
+				}
+				if (auto* xmarker = RE::TESForm::LookupByID<RE::TESBoundObject>(kXMarker)) {
+					if (auto ref = a->PlaceObjectAtMe(xmarker, true)) {
+						c.marker = ref->GetFormID();
+					}
+				}
 				for (int i = 0; i < 3; ++i) {
 					c.taken[i] = b.carried[i];
 				}

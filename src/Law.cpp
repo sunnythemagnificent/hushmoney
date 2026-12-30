@@ -18,6 +18,7 @@
 #include "Rates.h"
 #include "Util.h"
 #include "Watch.h"
+#include "Logic.h"
 
 namespace Law
 {
@@ -192,6 +193,11 @@ namespace Law
 			auto* cell = player->GetParentCell();
 			if (cell && cell->IsInteriorCell()) {
 				return cell->GetFormID() == c.cell;
+			}
+			// something done indoors isn't near anywhere outside, whatever the numbers say
+			auto* scene = c.cell ? RE::TESForm::LookupByID<RE::TESObjectCELL>(c.cell) : nullptr;
+			if (scene && scene->IsInteriorCell()) {
+				return false;
 			}
 			return player->GetPosition().GetDistance({ c.x, c.y, c.z }) < kSceneRange;
 		}
@@ -1028,18 +1034,9 @@ namespace Law
 			return;
 		}
 		c.stage = Stage::kWanted;
-		int        gold = c.bounty;
 		const auto before = Convictions(c.hold);
-		gold += gold * static_cast<int>((std::min)(before, 4u)) / 4;  // repeat offences cost more
-		if (c.kind == Kind::kAssault || c.kind == Kind::kGrave) {
-			gold += gold / 2;
-		}
-		if (Thane(c.hold) && c.kind != Kind::kMurder) {
-			gold /= 2;
-		}
-		if (c.hold == kHaafingar) {
-			gold += gold / 4;
-		}
+		const int  gold = Logic::WantedGold(c.bounty, static_cast<int>((std::min)(before, 4u)),
+			c.kind == Kind::kAssault || c.kind == Kind::kGrave, c.kind != Kind::kMurder && Thane(c.hold), c.hold == kHaafingar);
 		if (gold > 0) {
 			player->ModCrimeGoldValue(hold, c.kind == Kind::kAssault || c.kind == Kind::kMurder, gold);
 		}

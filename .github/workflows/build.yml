@@ -17,6 +17,15 @@ permissions:
   contents: write   # the plugin job pushes its logs (ci-logs) and, when run by hand, the package (dist)
 
 jobs:
+  checks:   # what can be tested without the game
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Logic tests
+        run: g++ -std=c++17 -Wall -Wextra -I src tests/logic_test.cpp -o logic_test && ./logic_test
+      - name: ESP matches its generator and the code
+        run: python3 tools/make_esp.py && git diff --exit-code && python3 tools/check_esp.py
+
   plugin:
     runs-on: windows-2022
     env:
