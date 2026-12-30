@@ -33,38 +33,17 @@ namespace Menu
 			}
 			if (st.witnesses.empty()) {
 				UI::Text("Nobody is waiting to be paid.");
-				Hint("When someone sees you steal, pick a pocket or trespass, they glow gold and wait a few seconds before "
-					 "telling the guards. Talk to them in time and pay them off.");
+				Hint("Caught stealing, pickpocketing or trespassing? The witness glows gold.");
+				Hint("Talk to them and pay before they reach a guard.");
 				return;
 			}
-			if (UI::BeginTable("witnesses", 5, UI::ImGuiTableFlags_RowBg | UI::ImGuiTableFlags_Borders | UI::ImGuiTableFlags_SizingStretchProp)) {
-				UI::TableSetupColumn("Witness");
-				UI::TableSetupColumn("Saw you");
-				UI::TableSetupColumn("Price");
-				UI::TableSetupColumn("Bounty");
-				UI::TableSetupColumn("Tells the guards");
-				UI::TableHeadersRow();
-				for (const auto& w : st.witnesses) {
-					UI::TableNextRow();
-					UI::TableNextColumn();
-					UI::Text("%s", w.name.c_str());
-					UI::TableNextColumn();
-					UI::Text("%s", w.crime.c_str());
-					UI::TableNextColumn();
-					UI::Text("%d gold", w.price);
-					UI::TableNextColumn();
-					UI::Text("%d gold", w.bounty);
-					UI::TableNextColumn();
-					if (w.talking) {
-						UI::Text("talking to you");
-					} else {
-						UI::Text("in %.0f s", std::ceil(w.secondsLeft));
-					}
-				}
-				UI::EndTable();
+			// one short line each: UIHOLD draws these pages as its own rows, where a table's columns don't line up
+			for (const auto& w : st.witnesses) {
+				const auto left = w.talking ? std::string("talking to you") : fmt::format("{:.0f} s left", std::ceil(w.secondsLeft));
+				UI::Text("%s", fmt::format("{}: {}, {} gold, {}", w.name, w.crime, w.price, left).c_str());
 			}
-			Hint("Several witnesses to one crime: pay any one of them and they all keep quiet. Talking to any of them stops all "
-				 "their clocks; otherwise the first to run out tells the guards.");
+			Hint("Pay any one witness and they all keep quiet.");
+			Hint("Talking to one stops every clock.");
 		}
 
 		void __stdcall PricesPage()
@@ -75,6 +54,7 @@ namespace Menu
 
 			UI::SliderInt("Hold", &hold, 0, Rates::kHolds - 1, Rates::kHoldNames[hold]);
 			hold = std::clamp(hold, 0, Rates::kHolds - 1);
+			Hint("The prices below are for this hold.");
 			for (int i = 0; i < Rates::kCrimes; ++i) {
 				int price = Rates::Price(hold, i);
 				const int top = i == 4 ? 300 : i == 0 ? 10000 : 3000;
@@ -93,7 +73,7 @@ namespace Menu
 			UI::SeparatorText("Every hold");
 			c |= UI::SliderInt("Usual price for breaking out", &v.escapeGold, 0, 3000);
 			c |= UI::Checkbox("Who you hurt changes the price", &v.victimStatus);
-			Hint("Jarls cost four times as much, guards and the well-dressed twice, beggars and the poor half.");
+			Hint("Jarls cost 4x, guards and the rich 2x, beggars and the poor half.");
 			c |= UI::Checkbox("Each killing after the first costs more", &v.repeatMurder);
 			c |= UI::Checkbox("Small bounties fade", &v.fade);
 			c |= UI::SliderInt("Fades if no more than (gold)", &v.fadeMax, 0, 1000);
@@ -119,60 +99,58 @@ namespace Menu
 			auto& v = Config::Edit();
 			bool  c = false;
 
-			UI::SeparatorText("Hush money");
+			// UIHOLD fills these pages two to a row and splits long text over several rows: keep related options in pairs,
+			// short labels, and each hint short enough for one line
+			UI::SeparatorText("Paying witnesses");
 			c |= UI::SliderInt("Seconds to pay", &v.windowSeconds, 5, 60);
-			Hint("How long a witness waits before telling the guards. Talking to them stops the clock; walking away "
-				 "without paying starts it again.");
-			c |= UI::SliderInt("Price: % of the bounty", &v.pricePercent, 0, 1000);
-			c |= UI::SliderInt("Price: at least (gold)", &v.minimumPrice, 0, 1000);
-			Hint("200% asks twice the bounty they'd report.");
+			c |= UI::SliderInt("Price (% of bounty)", &v.pricePercent, 0, 1000);
+			c |= UI::SliderInt("Lowest price (gold)", &v.minimumPrice, 0, 1000);
+			c |= UI::Checkbox("Gold glow on witnesses", &v.glow);
+			Hint("Talking to a witness stops the clock. 200% is twice the bounty.");
 
-			UI::SeparatorText("Crimes they can be paid to forget");
+			UI::SeparatorText("Crimes they'll take money for");
 			c |= UI::Checkbox("Stealing", &v.steal);
 			c |= UI::Checkbox("Pickpocketing", &v.pickpocket);
 			c |= UI::Checkbox("Trespassing", &v.trespass);
-			Hint("Bystanders and pickpocket marks can be paid. Seen by the owner of what you stole or by a guard, switched off, or violent "
-				 "(assault, murder): reported at once, as in the game.");
+			Hint("A pickpocket's mark can be paid. Owners and guards can't.");
+			Hint("Assault and murder are always reported.");
 
 			UI::SeparatorText("Paying a fine");
 			c |= UI::Checkbox("Pay and walk free (no jail)", &v.noJailOnPayFine);
-			Hint("A guard who catches you with a bounty talks to you first. Paying (in that conversation, or by asking any "
-				 "guard) takes the gold and your stolen goods, then lets you go where you stand instead of moving you to the "
-				 "jail. Choosing jail (or not being able to pay) still sends you there.");
-
-			UI::SeparatorText("Witnesses");
-			c |= UI::Checkbox("Gold glow on everyone who saw you", &v.glow);
+			Hint("Pay a guard and stay where you are instead of going to jail.");
 
 			UI::SeparatorText("Messages");
-			c |= UI::Checkbox("\"Ysolda saw you steal! Pay her off within 15 seconds...\"", &v.msgSeen);
-			c |= UI::Checkbox("\"Ysolda is about to tell the guards!\"", &v.msgWarning);
-			c |= UI::Checkbox("\"Ysolda takes the 50 gold. She saw nothing.\"", &v.msgPaid);
-			c |= UI::Checkbox("\"Ysolda told the guards. Bounty: 25 gold.\"", &v.msgReported);
+			c |= UI::Checkbox("Someone saw you", &v.msgSeen);
+			c |= UI::Checkbox("About to tell the guards", &v.msgWarning);
+			c |= UI::Checkbox("Witness paid off", &v.msgPaid);
+			c |= UI::Checkbox("Guards were told", &v.msgReported);
 
-			UI::SeparatorText("Crime and law (switch one off to track down a problem)");
-			c |= UI::Checkbox("Witnesses walk to a guard", &v.travel);
-			c |= UI::Checkbox("Investigations (no instant bounty)", &v.investigations);
+			UI::SeparatorText("Law (switch off to find a problem)");
+			c |= UI::Checkbox("Witnesses walk to guards", &v.travel);
+			c |= UI::Checkbox("Investigations", &v.investigations);
 			c |= UI::Checkbox("Guards question you", &v.questioning);
-			c |= UI::Checkbox("Hold, race, war and Thane differences", &v.holdBias);
-			c |= UI::Checkbox("Sentence choices (labour, Guild rescue)", &v.punishments);
+			c |= UI::Checkbox("Hold and race differences", &v.holdBias);
+			c |= UI::Checkbox("Sentence choices", &v.punishments);
 			c |= UI::Checkbox("Wrongful accusations", &v.wrongful);
 			c |= UI::Checkbox("Bounty hunters", &v.hunters);
 			c |= UI::Checkbox("Crime notices", &v.announcements);
 			c |= UI::Checkbox("Bounties on criminals", &v.bounties);
-			c |= UI::Checkbox("Innkeepers offer bounties when asked about work", &v.innkeeperWork);
-			c |= UI::SliderInt("Days between assault bounties", &v.assaultCooldown, 1, 30);
-			c |= UI::SliderInt("Days between murder bounties", &v.murderCooldown, 1, 30);
+			c |= UI::Checkbox("Innkeeper bounties", &v.innkeeperWork);
 			c |= UI::Checkbox("Arrest for Talos worship", &v.talos);
 			c |= UI::SliderInt("Seconds to reach town", &v.townSeconds, 20, 600);
-			c |= UI::SliderInt("Cold case, petty (days)", &v.coldPetty, 1, 60);
-			c |= UI::SliderInt("Cold case, serious (days)", &v.coldSerious, 1, 90);
-			c |= UI::SliderInt("Cold case, murder (days)", &v.coldMurder, 1, 180);
+			c |= UI::SliderInt("Assault bounty gap (days)", &v.assaultCooldown, 1, 30);
+			c |= UI::SliderInt("Murder bounty gap (days)", &v.murderCooldown, 1, 30);
+
+			UI::SeparatorText("Days until a case goes cold");
+			c |= UI::SliderInt("Petty crime", &v.coldPetty, 1, 60);
+			c |= UI::SliderInt("Serious crime", &v.coldSerious, 1, 90);
+			c |= UI::SliderInt("Murder", &v.coldMurder, 1, 180);
 
 			if (c) {
 				Config::Save();
 			}
 			UI::Spacing();
-			Hint("Saved to HushMoney.ini as you change them.");
+			Hint("Changes are saved as you make them.");
 		}
 	}
 
