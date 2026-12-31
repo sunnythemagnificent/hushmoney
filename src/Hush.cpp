@@ -1217,6 +1217,7 @@ namespace Hush
 					SKSE::GetTaskInterface()->AddTask([speaker] { Contracts::AskedForWork(speaker); });
 					for (const auto& x : g_actions) {
 						if (info == x.info) {
+							spdlog::info("Line picked: {:X}, action {}", info, x.what);
 							SKSE::GetTaskInterface()->AddTask([speaker, what = x.what] { Act(what, speaker); });
 						}
 					}

@@ -396,7 +396,21 @@ namespace Court
 		{
 			auto& s = Law::Get();
 			auto* hold = a_guard->GetCrimeFaction();
-			if (s.payroll || !hold || Player()->GetGoldAmount() < kWage) {
+			if (!hold) {  // some guards name no hold of their own: it's the one you're standing in
+				hold = RE::TESForm::LookupByID<RE::TESFaction>(s.hold);
+			}
+			spdlog::info("Hiring {}: hold {:X}, gold {}, already paying {:X}", Util::NameOf(a_guard), hold ? hold->GetFormID() : 0,
+				Player()->GetGoldAmount(), s.payroll);
+			if (s.payroll) {
+				Util::Notify("You're already paying someone in the watch.");
+				return;
+			}
+			if (!hold) {
+				Util::Notify("\"Not here. I don't answer to any hold.\"");
+				return;
+			}
+			if (Player()->GetGoldAmount() < kWage) {
+				Util::Notify("\"Come back with 500 gold.\"");
 				return;
 			}
 			Player()->RemoveItem(Gold(), kWage, RE::ITEM_REMOVE_REASON::kRemove, nullptr, a_guard);
