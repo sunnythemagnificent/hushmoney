@@ -9,7 +9,7 @@ namespace Config
 	{
 		Settings    g_s;
 		std::mutex  g_mtx;
-		const char* kPath = "Data\\SKSE\\Plugins\\HushMoney.ini";
+		const char* kPath = "Data\\SKSE\\Plugins\\Sneakthief.ini";
 
 		int  ReadInt(const char* a_sec, const char* a_key, int a_def) { return ::GetPrivateProfileIntA(a_sec, a_key, a_def, kPath); }
 		bool ReadBool(const char* a_sec, const char* a_key, bool a_def) { return ReadInt(a_sec, a_key, a_def ? 1 : 0) != 0; }

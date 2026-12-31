@@ -1,7 +1,7 @@
 // Hush Money - pay off the witness before they tell the guards, in Skyrim Special Edition.
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 //
-// Settings: Data\SKSE\Plugins\HushMoney.ini, changed live from the SKSE Menu Framework page and saved as they change.
+// Settings: Data\SKSE\Plugins\Sneakthief.ini, changed live from the SKSE Menu Framework page and saved as they change.
 #pragma once
 
 namespace Config

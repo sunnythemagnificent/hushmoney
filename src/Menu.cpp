@@ -3,7 +3,7 @@
 //
 // SKSE Menu Framework: "Hush Money" with two pages.
 //   Witnesses - everyone waiting to be paid right now: the crime, their price, the bounty they'd report, seconds left
-//   Settings  - the time to pay, the price, the crimes covered, the glow, the messages; saved to HushMoney.ini
+//   Settings  - the time to pay, the price, the crimes covered, the glow, the messages; saved to Sneakthief.ini
 #include "Menu.h"
 #include "Config.h"
 #include "Hush.h"
@@ -157,7 +157,7 @@ namespace Menu
 	void Register()
 	{
 		if (!SKSEMenuFramework::IsInstalled()) {
-			spdlog::info("SKSE Menu Framework not installed: settings are in HushMoney.ini");
+			spdlog::info("SKSE Menu Framework not installed: settings are in Sneakthief.ini");
 			return;
 		}
 		SKSEMenuFramework::SetSection("Sneakthief");

@@ -157,7 +157,7 @@ jobs:
           $p = "$out/Data/SKSE/Plugins/HushMoney"
           New-Item -ItemType Directory -Force -Path $p | Out-Null
           Copy-Item build/Release/HushMoney.dll "$out/Data/SKSE/Plugins/"
-          Copy-Item HushMoney.ini "$out/Data/SKSE/Plugins/"
+          Copy-Item Sneakthief.ini "$out/Data/SKSE/Plugins/"
           Copy-Item Sneakthief.esp "$out/Data/"
           New-Item -ItemType Directory -Force -Path "$out/Data/SEQ" | Out-Null
           Copy-Item SEQ/Sneakthief.seq "$out/Data/SEQ/"
