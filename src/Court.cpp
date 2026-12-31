@@ -29,7 +29,8 @@ namespace Court
 			std::chrono::steady_clock::time_point started;
 			bool                                  seen = false, waiting = false;
 		};
-		std::optional<Trial> g_trial;
+		std::optional<Trial>       g_trial;
+		std::vector<std::uint32_t> g_judged;  // cases the Jarl has ruled on: no second hearing
 
 		RE::TESFaction* g_jarls = nullptr;
 		RE::TESFaction* g_bench = nullptr;    // ours: the Jarl hearing you
@@ -68,6 +69,7 @@ namespace Court
 			Law::Case* best = nullptr;
 			for (auto& c : Law::Get().cases) {
 				if (c.hold == a_hold && (c.stage == Law::Stage::kWanted || c.stage == Law::Stage::kSuspect) && Law::SeverityOf(c.kind) > 0 &&
+					std::find(g_judged.begin(), g_judged.end(), c.id) == g_judged.end() &&
 					(!best || Law::SeverityOf(c.kind) > Law::SeverityOf(best->kind))) {
 					best = &c;
 				}
@@ -198,6 +200,7 @@ namespace Court
 			auto*      hold = RE::TESForm::LookupByID<RE::TESFaction>(c.hold);
 			const bool violent = c.kind == Law::Kind::kAssault || c.kind == Law::Kind::kMurder;
 			const auto extra = static_cast<std::int32_t>(c.bounty * (a_harsh - 1.0f));
+			g_judged.push_back(c.id);
 			Bounty(g_trial->calm, g_trial->violent);
 			Law::MakeWanted(c, "Guilty.");
 			Leave();
@@ -207,7 +210,6 @@ namespace Court
 					Justice::Settled(hold);
 					Util::Notify("The Jarl makes an example of you.");
 				}
-				c.stage = Law::Stage::kClosed;  // judged: no second hearing for it
 				Justice::Arrest(hold);
 			}
 		}
@@ -472,6 +474,7 @@ namespace Court
 	void Revert()
 	{
 		g_trial.reset();
+		g_judged.clear();
 		Set(g_stage, 0);
 		Set(g_names, 0);
 	}
