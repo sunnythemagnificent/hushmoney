@@ -1,6 +1,6 @@
 # Sneakthief
 
-Built on Hush Money by evodube (GPL-3.0). The plugin files keep the HushMoney name so saved games carry over.
+Built on Hush Money by evodube (GPL-3.0). The plugin files are named Sneakthief.
 
 A Skyrim Special Edition mod: when someone sees you commit a crime, they don't go to the guards straight away. You get a few seconds to catch up with them and pay them to forget what they saw. A second chance, a gold sink, and a little extra tension.
 

@@ -2,7 +2,7 @@
 # Hush Money - pay off the witness before they tell the guards, in Skyrim Special Edition.
 # Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 
-"""Generates Sneakthief.esp (ESL-flagged, master Skyrim.esm only, no scripts: HushMoney.dll does the work), its SEQ file
+"""Generates Sneakthief.esp (ESL-flagged, master Skyrim.esm only, no scripts: Sneakthief.dll does the work), its SEQ file
 and src/EspIds.h.
 
 Records:

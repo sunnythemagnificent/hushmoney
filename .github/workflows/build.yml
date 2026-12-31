@@ -154,9 +154,9 @@ jobs:
         shell: pwsh
         run: |
           $out = "package"
-          $p = "$out/Data/SKSE/Plugins/HushMoney"
+          $p = "$out/Data/SKSE/Plugins/Sneakthief"
           New-Item -ItemType Directory -Force -Path $p | Out-Null
-          Copy-Item build/Release/HushMoney.dll "$out/Data/SKSE/Plugins/"
+          Copy-Item build/Release/Sneakthief.dll "$out/Data/SKSE/Plugins/"
           Copy-Item Sneakthief.ini "$out/Data/SKSE/Plugins/"
           Copy-Item Sneakthief.esp "$out/Data/"
           New-Item -ItemType Directory -Force -Path "$out/Data/SEQ" | Out-Null
@@ -171,17 +171,17 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item -Recurse package $env:RUNNER_TEMP/dist-out
-          if (Test-Path build/Release/HushMoney.pdb) { Copy-Item build/Release/HushMoney.pdb $env:RUNNER_TEMP/dist-out/ }
+          if (Test-Path build/Release/Sneakthief.pdb) { Copy-Item build/Release/Sneakthief.pdb $env:RUNNER_TEMP/dist-out/ }
           "run ${{ github.run_id }} sha ${{ github.sha }}" | Out-File $env:RUNNER_TEMP/dist-out/BUILD.txt
           cd $env:RUNNER_TEMP/dist-out
           git init -q -b dist
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
-          git add -A; git commit -q -m "HushMoney build ${{ github.run_id }}"
+          git add -A; git commit -q -m "Sneakthief build ${{ github.run_id }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dist
 
       - name: Upload package
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[dist]')
         uses: actions/upload-artifact@v4
         with:
-          name: HushMoney
+          name: Sneakthief
           path: package/
