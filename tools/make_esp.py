@@ -45,7 +45,7 @@ IDS = {"Quest": 0x800, "Price": 0x801, "Faction": 0x802, "Glow": 0x803, "GuardBo
        "NoHeadArgonianAA": 0x80B, "Scrap": 0x80C, "Bundle": 0x80D, "Poster": 0x80E,
        "CanTell": 0x84A, "Letter": 0x84B,
        "LetterAssault": 0x84C, "LetterGrave": 0x84D, "LetterMurder": 0x84E,
-       "CourierFaction": 0x8BB, "CaptiveFaction": 0x8BC, "YieldFaction": 0x8BD, "AskFaction": 0x84F, "AskStage": 0x880, "NameCount": 0x881, "AskKind": 0x899}
+       "CourierFaction": 0x8BB, "CaptiveFaction": 0x8BC, "YieldFaction": 0x8BD, "BlackmailFaction": 0x8BE, "AskFaction": 0x84F, "AskStage": 0x880, "NameCount": 0x881, "AskKind": 0x899}
 TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Broke's with the price)
     ("greet", "HM_Stop", "hello", None),   # what a guard says as their questioning opens
     ("pay", "HM_Pay", "top", "Here's the gold. You didn't see anything."),
@@ -77,13 +77,15 @@ TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Br
     ("cthreat", "HM_Cthreat", "top", "Hand over the dispatch, or else. (Intimidate)"),
     ("qtie", "HM_Qtie", "top", "Hold still. I'm tying your hands."),   # someone who has thrown down their weapon
     ("qend", "HM_Qend", "top", "It ends here. (Kill them)"),
+    ("bmpay", "HM_Bmpay", "top", "Here's more gold."),   # someone you paid once, back for more (the DLL writes the sum)
+    ("bmno", "HM_Bmno", "top", "You've had all you're getting."),
 ]
 TOPIC_ID = {"pay": 0x811, "broke": 0x812, "refuse": 0x813, "bounty": 0x814,
             "charm": 0x815, "threat": 0x816, "news": 0x817, "bounts": 0x818, "turnin": 0x819, "ask": 0x81A, "tell": 0x81B,
-            "ledger": 0x85B, "qserve": 0x85C, "qwork": 0x85D, "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A, "greet": 0x89A, "cbuy": 0x8F0, "cthreat": 0x8F1, "qtie": 0x8F7, "qend": 0x8F8}  # (0x810: HM_Hello, dropped)
+            "ledger": 0x85B, "qserve": 0x85C, "qwork": 0x85D, "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A, "greet": 0x89A, "cbuy": 0x8F0, "cthreat": 0x8F1, "qtie": 0x8F7, "qend": 0x8F8, "bmpay": 0x900, "bmno": 0x901}  # (0x810: HM_Hello, dropped)
 BRANCH_ID = {"pay": 0x821, "broke": 0x822, "refuse": 0x823, "bounty": 0x824,
              "charm": 0x825, "threat": 0x826, "news": 0x827, "bounts": 0x828, "turnin": 0x829, "ask": 0x82A, "tell": 0x82B,
-             "ledger": 0x86B, "qserve": 0x86C, "qwork": 0x86D, "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A, "cbuy": 0x8F2, "cthreat": 0x8F3, "qtie": 0x8F9, "qend": 0x8FA}
+             "ledger": 0x86B, "qserve": 0x86C, "qwork": 0x86D, "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A, "cbuy": 0x8F2, "cthreat": 0x8F3, "qtie": 0x8F9, "qend": 0x8FA, "bmpay": 0x902, "bmno": 0x903}
 
 # INFOs: key, topic, flags, the NPC's line, emotion (type, value), seconds of silence for its voice file
 #   emotion: 0 Neutral 1 Anger 2 Disgust 3 Fear 4 Sad 5 Happy 6 Surprise
@@ -101,6 +103,7 @@ INFOS = [
     ("CourierHello", "greet", 0, "Urgent business, friend. This dispatch has to reach the other holds.", (0, 50), 3.5),
     ("Arrest1", "greet", 0, "You're under arrest. So how will you pay for it?", (1, 40), 3.0),
     ("Yield1", "greet", 0, "Enough! Enough. I yield.", (3, 60), 2.6),
+    ("Blackmail1", "greet", 0, "I've been thinking about what I saw. Keeping quiet costs more than that.", (5, 30), 3.6),
     ("Pay1", "pay", RANDOM | GOODBYE, "See what? I didn't see a thing.", (5, 30), 2.4),
     ("Pay2", "pay", RANDOM | RANDOM_END | GOODBYE, "Pleasure doing business. Our secret.", (5, 40), 2.6),
     ("Broke1", "broke", GOODBYE, "Then the guards will be glad to hear about it.", (1, 40), 3.0),
@@ -131,13 +134,16 @@ INFOS = [
     ("Cthreat1", "cthreat", GOODBYE, "Are you threatening me?", (3, 50), 2.0),
     ("Qtie1", "qtie", GOODBYE, "All right. I'll walk.", (4, 50), 2.4),
     ("Qend1", "qend", GOODBYE, "No! Wait!", (3, 80), 1.6),
+    ("Bmpay1", "bmpay", GOODBYE, "Pleasure. You won't hear from me again.", (5, 40), 2.6),
+    ("Bmno1", "bmno", GOODBYE, "Then the guards will hear all of it.", (1, 50), 2.6),
 ]
 INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bounty1": 0x837,
            "Charm1": 0x838, "Threat1": 0x839, "News1": 0x83A, "Bounts1": 0x83B, "TurnIn1": 0x83C, "Ask1": 0x83D, "Tell1": 0x83E,
            "Ledger1": 0x87B, "Qserve1": 0x87C, "Qwork1": 0x87D, "Qdeny1": 0x870, "Qblame1": 0x871, "Qbribe1": 0x872, "Qconfess1": 0x873, "Qwalk1": 0x874, "Qnever1": 0x875, "Qnamea1": 0x876, "Qnameb1": 0x877, "Qnamec1": 0x878, "Qnamed1": 0x879, "Qnamee1": 0x87A,
            **{f"Stop{i + 1}": 0x89B + i for i in range(6)}, "Arrest1": 0x8A1,
            "CourierHello": 0x8F4, "Cbuy1": 0x8F5, "Cthreat1": 0x8F6,
-           "Yield1": 0x8FB, "Qtie1": 0x8FC, "Qend1": 0x8FD}   # (0x830-0x832: the greetings, dropped)
+           "Yield1": 0x8FB, "Qtie1": 0x8FC, "Qend1": 0x8FD,
+           "Blackmail1": 0x904, "Bmpay1": 0x905, "Bmno1": 0x906}   # (0x830-0x832: the greetings, dropped)
 
 
 def fid(local): return M | local
@@ -220,6 +226,8 @@ for _i, _k in enumerate(("qnamea", "qnameb", "qnamec", "qnamed", "qnamee")):
 for _i in range(len(ACCUSATIONS)):
     CONDITIONS[f"Stop{_i + 1}"] = asked(1) + ctda(GET_GLOBAL, EQ, _i, fid(IDS["AskKind"]))
 CONDITIONS["Arrest1"] = asked(3)
+for _k in ("Blackmail1", "bmpay", "bmno"):   # the speaker is back for more
+    CONDITIONS[_k] = ctda(GET_IN_FACTION, EQ, 1, fid(IDS["BlackmailFaction"]))
 for _k in ("Yield1", "qtie", "qend"):   # the speaker has given up and is waiting to hear what happens
     CONDITIONS[_k] = ctda(GET_IN_FACTION, EQ, 1, fid(IDS["YieldFaction"]))
 for _k in ("CourierHello", "cbuy", "cthreat"):   # the speaker is the dispatch rider
@@ -297,7 +305,9 @@ def yield_factions():   # hidden. Captive: a friend of yours, so no fight starts
     captive = (sub("EDID", zstr("HM_CaptiveFaction")) + sub("XNAM", u32(PLAYER_FACTION) + i32(0) + u32(3)) +
                sub("DATA", u32(0x1)) + sub("CRVA", b"\0" * 20))
     yielded = sub("EDID", zstr("HM_YieldFaction")) + sub("DATA", u32(0x1)) + sub("CRVA", b"\0" * 20)
-    return record("FACT", fid(IDS["CaptiveFaction"]), captive) + record("FACT", fid(IDS["YieldFaction"]), yielded)
+    mail = sub("EDID", zstr("HM_BlackmailFaction")) + sub("DATA", u32(0x1)) + sub("CRVA", b"\0" * 20)
+    return (record("FACT", fid(IDS["CaptiveFaction"]), captive) + record("FACT", fid(IDS["YieldFaction"]), yielded) +
+            record("FACT", fid(IDS["BlackmailFaction"]), mail))
 
 
 def faction():
@@ -559,7 +569,7 @@ def write_ids():
         f"\tinline constexpr RE::FormID kGlow = 0x{IDS['Glow']:X};",
         f"\tinline constexpr RE::FormID kGuardBounty = 0x{IDS['GuardBounty']:X};",
     ]
-    for k in ("Interview", "TurnIn", "Sack", "NoHead", "Scrap", "Bundle", "Poster", "CourierFaction", "CaptiveFaction", "YieldFaction", "CanTell", "Letter", "AskFaction", "AskStage", "NameCount", "AskKind"):
+    for k in ("Interview", "TurnIn", "Sack", "NoHead", "Scrap", "Bundle", "Poster", "CourierFaction", "CaptiveFaction", "YieldFaction", "BlackmailFaction", "CanTell", "Letter", "AskFaction", "AskStage", "NameCount", "AskKind"):
         lines.append(f"\tinline constexpr RE::FormID k{k} = 0x{IDS[k]:X};")
     for k, edid, *_ in TOPICS:
         lines.append(f"\tinline constexpr RE::FormID kTopic{k.capitalize()} = 0x{TOPIC_ID[k]:X};")

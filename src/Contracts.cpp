@@ -2,6 +2,7 @@
 #include "Contracts.h"
 #include "Config.h"
 #include "EspIds.h"
+#include "Extras.h"
 #include "Justice.h"
 #include "Law.h"
 #include "Logic.h"
@@ -540,6 +541,9 @@ namespace Contracts
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			Calm(a);
+			if (Extras::Fleeing(a->GetFormID())) {
+				return;
+			}
 			auto* here = player->GetParentCell();
 			auto* there = a->GetParentCell();
 			const bool apart = here && there != here && (here->IsInteriorCell() || (there && there->IsInteriorCell()));
@@ -1060,6 +1064,22 @@ namespace Contracts
 		auto*            events = RE::ScriptEventSourceHolder::GetSingleton();
 		events->AddEventSink<RE::TESDeathEvent>(&death);
 		events->AddEventSink<RE::TESActivateEvent>(&board);
+	}
+
+	void Forget(RE::FormID a_id) { g_asked.erase(a_id); }
+
+	int Attackers(int a_count)
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		int   n = 0;
+		for (int i = 0; i < a_count; ++i) {
+			auto* a = Place(Bandit({}), player, player->GetCurrentLocation(), 1400);
+			if (a) {
+				Util::Papyrus(a, "StartCombat", RE::MakeFunctionArguments(static_cast<RE::Actor*>(player)));
+				++n;
+			}
+		}
+		return n;
 	}
 
 	void Choose(RE::Actor* a_who, bool a_tie)

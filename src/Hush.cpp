@@ -27,6 +27,7 @@
 #include "Config.h"
 #include "EspIds.h"
 #include "Contracts.h"
+#include "Extras.h"
 #include "Courier.h"
 #include "Plant.h"
 #include "Talk.h"
@@ -939,6 +940,7 @@ namespace Hush
 				odds = murder ? 20 : 65;
 				if (Util::Roll(0, 99) < odds) {
 					player->RemoveItem(g_gold, price, RE::ITEM_REMOVE_REASON::kRemove, nullptr, a);
+					Extras::Paid(a, p->hold, p->gold, p->kind);
 					Hushed(player, a, *p, slot);
 				} else {
 					Unmoved(a);
@@ -1068,6 +1070,10 @@ namespace Hush
 				return;
 			}
 			player->RemoveItem(g_gold, price, RE::ITEM_REMOVE_REASON::kRemove, nullptr, a);  // it's theirs now
+			Extras::Paid(a, r->faction->GetFormID(), r->bounty,
+				r->type == CrimeType::kPickpocket ? Law::Kind::kPickpocket :
+				r->type == CrimeType::kTrespass   ? Law::Kind::kTrespass :
+				                                    Law::Kind::kSteal);
 			// one payment keeps them all quiet: whoever you paid sees to the others
 			const auto others = std::count_if(r->witnesses.begin(), r->witnesses.end(), [](const Witness& x) { return !x.done; }) - 1;
 			g_quiet.push_back({ r->faction, r->crimes, r->violent, kQuietSeconds });
@@ -1152,6 +1158,8 @@ namespace Hush
 				Courier::Answer(a, a_what == 8);
 			} else if (a_what == 25 || a_what == 26) {
 				Contracts::Choose(a, a_what == 25);
+			} else if (a_what == 27 || a_what == 28) {
+				Extras::Answer(a, a_what == 27);
 			} else if (a_what >= 10) {
 				Talk::Said(a_what);
 			} else {
@@ -1376,7 +1384,8 @@ namespace Hush
 			{ id(EspIds::kInfoQconfess1), 13 }, { id(EspIds::kInfoQwalk1), 14 }, { id(EspIds::kInfoQnever1), 15 },
 			{ id(EspIds::kInfoQnamea1), 20 }, { id(EspIds::kInfoQnameb1), 21 }, { id(EspIds::kInfoQnamec1), 22 },
 			{ id(EspIds::kInfoQnamed1), 23 }, { id(EspIds::kInfoQnamee1), 24 },
-			{ id(EspIds::kInfoQtie1), 25 }, { id(EspIds::kInfoQend1), 26 } };
+			{ id(EspIds::kInfoQtie1), 25 }, { id(EspIds::kInfoQend1), 26 },
+			{ id(EspIds::kInfoBmpay1), 27 }, { id(EspIds::kInfoBmno1), 28 } };
 		g_guards = RE::TESForm::LookupByID<RE::TESFaction>(EspIds::kGuardFaction);
 		g_ready = g_faction && g_price && g_glow && g_topicPay && g_topicBroke && g_gold && g_infoPay[0] && g_infoPay[1] &&
 		          g_infoReport[0] && g_infoReport[1] && g_topicBounty && g_guardBounty && g_infoBounty;

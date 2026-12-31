@@ -142,6 +142,16 @@ namespace Law
 		Kind       kind = Kind::kSteal;
 	};
 
+	struct Blackmail  // a paid witness who'll be back
+	{
+		RE::FormID    actor = 0;
+		RE::FormID    hold = 0;
+		std::int32_t  gold = 0;
+		Kind          kind = Kind::kSteal;
+		float         due = 0.0f;
+		std::uint32_t asked = 0;
+	};
+
 	struct State
 	{
 		std::vector<Case>     cases;
@@ -165,6 +175,11 @@ namespace Law
 		RE::FormID            heimskrSpot = 0;  // where he preaches
 		std::vector<Plant>    plants;
 		std::vector<Grudge>   grudges;
+		std::vector<Blackmail> blackmail;
+		RE::FormID            payroll = 0;  // a guard you pay, their hold, and until which day
+		RE::FormID            payrollHold = 0;
+		float                 payrollUntil = 0.0f;
+		std::uint32_t         payrollTold = 0;  // the last case they warned you about
 		std::vector<std::pair<RE::FormID, std::uint32_t>> murders;  // per hold
 		std::vector<std::pair<RE::FormID, std::uint32_t>> sprees;  // separate occasions of murder, per hold
 		float                 faded = 0.0f;  // the day small bounties last wore down

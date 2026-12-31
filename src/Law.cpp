@@ -13,6 +13,7 @@
 #include "Config.h"
 #include "Contracts.h"
 #include "EspIds.h"
+#include "Extras.h"
 #include "Justice.h"
 #include "Notices.h"
 #include "Posters.h"
@@ -26,7 +27,7 @@ namespace Law
 	namespace
 	{
 		constexpr std::uint32_t kRec = 'LAWS';
-		constexpr std::uint32_t kVersion = 8;
+		constexpr std::uint32_t kVersion = 9;
 
 		// crime factions
 		constexpr RE::FormID kWhiterun = 0x000267EA, kEastmarch = 0x000267E3, kHaafingar = 0x00029DB0, kRift = 0x0002816B,
@@ -729,6 +730,10 @@ namespace Law
 				}
 				io(s.violentName); io(s.violent); io(s.violentUntil); io(s.violentRoll); io(s.nextAssault); io(s.nextMurder);
 			}
+			if (io.version >= 9) {
+				List(io, s.blackmail, [&](Blackmail& b) { io.Form(b.actor); io.Form(b.hold); io(b.gold); io(b.kind); io(b.due); io(b.asked); });
+				io.Form(s.payroll); io.Form(s.payrollHold); io(s.payrollUntil); io(s.payrollTold);
+			}
 		}
 	}
 
@@ -1093,6 +1098,7 @@ namespace Law
 	void OnDataLoaded()
 	{
 		Contracts::OnDataLoaded();
+		Extras::OnDataLoaded();
 		Justice::OnDataLoaded();
 		Posters::OnDataLoaded();
 		Watch::OnDataLoaded();
@@ -1130,6 +1136,7 @@ namespace Law
 		Watch::Update(g_tick, now);
 		Justice::Update(now);
 		Contracts::Update(now);
+		Extras::Update(now, g_tick);
 		Posters::Update(now);
 		Notices::Update(now);
 		Courier::Update(now);
@@ -1163,6 +1170,7 @@ namespace Law
 	{
 		g_state = {};
 		Util::DropPopups();
+		Extras::Revert();
 		g_asking = false;
 		g_tick = 0.0f;
 		g_lastDay = -1.0f;
