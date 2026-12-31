@@ -533,7 +533,10 @@ namespace Contracts
 			if (g_captive && !Captive(a)) {
 				a->AddToFaction(g_captive, 0);
 			}
-			a->DrawWeaponMagicHands(false);
+			// only when something is out: a sheathe order every second knocks the tied-hands pose off again
+			if (a->AsActorState()->IsWeaponDrawn()) {
+				a->DrawWeaponMagicHands(false);
+			}
 		}
 
 		// bound and walking: they stay with you, however you travel, with their hands tied
@@ -554,7 +557,14 @@ namespace Contracts
 				RE::MakeFunctionArguments(static_cast<RE::Actor*>(player), 0.0f, -120.0f, 0.0f, 0.0f, 0.0f, 0.0f, 300.0f, 100.0f));
 			// the game's own tied-hands pose; a door, a stumble or a load drops it, so it's put back every few seconds
 			if (a->Is3DLoaded() && g_beat % 4 == 0) {
-				a->NotifyAnimationGraph("OffsetBoundStandingStart");
+				const bool taken = a->NotifyAnimationGraph("OffsetBoundStandingStart");
+				auto*      idle = RE::TESForm::LookupByID<RE::TESIdleForm>(0x000B600A);  // the same pose, as the game's own idle
+				if (!taken && idle) {
+					Util::Papyrus(a, "PlayIdle", RE::MakeFunctionArguments(static_cast<RE::TESIdleForm*>(idle)));
+				}
+				if (g_beat % 20 == 0) {
+					spdlog::info("Bound pose on {}: {}", Util::NameOf(a), taken ? "taken" : "refused, played as an idle");
+				}
 			}
 		}
 
