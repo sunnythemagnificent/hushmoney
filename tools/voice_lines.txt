@@ -6,6 +6,7 @@ HM_Quest_HM_Stop_0000089F_1.wav 3.5
 HM_Quest_HM_Stop_000008A0_1.wav 3.5
 HM_Quest_HM_Stop_000008F4_1.wav 3.5
 HM_Quest_HM_Stop_000008A1_1.wav 3.0
+HM_Quest_HM_Stop_000008FB_1.wav 2.6
 HM_Quest_HM_Pay_00000833_1.wav 2.4
 HM_Quest_HM_Pay_00000834_1.wav 2.6
 HM_Quest_HM_Broke_00000835_1.wav 3.0
@@ -34,3 +35,5 @@ HM_Quest_HM_Qnamed_00000879_1.wav 2.0
 HM_Quest_HM_Qnamee_0000087A_1.wav 2.0
 HM_Quest_HM_Cbuy_000008F5_1.wav 2.6
 HM_Quest_HM_Cthreat_000008F6_1.wav 2.0
+HM_Quest_HM_Qtie_000008FC_1.wav 2.4
+HM_Quest_HM_Qend_000008FD_1.wav 1.6

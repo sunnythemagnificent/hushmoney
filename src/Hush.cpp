@@ -1150,6 +1150,8 @@ namespace Hush
 				Plant::Tell(a);
 			} else if (a_what == 8 || a_what == 9) {
 				Courier::Answer(a, a_what == 8);
+			} else if (a_what == 25 || a_what == 26) {
+				Contracts::Choose(a, a_what == 25);
 			} else if (a_what >= 10) {
 				Talk::Said(a_what);
 			} else {
@@ -1373,7 +1375,8 @@ namespace Hush
 			{ id(EspIds::kInfoQdeny1), 10 }, { id(EspIds::kInfoQblame1), 11 }, { id(EspIds::kInfoQbribe1), 12 },
 			{ id(EspIds::kInfoQconfess1), 13 }, { id(EspIds::kInfoQwalk1), 14 }, { id(EspIds::kInfoQnever1), 15 },
 			{ id(EspIds::kInfoQnamea1), 20 }, { id(EspIds::kInfoQnameb1), 21 }, { id(EspIds::kInfoQnamec1), 22 },
-			{ id(EspIds::kInfoQnamed1), 23 }, { id(EspIds::kInfoQnamee1), 24 } };
+			{ id(EspIds::kInfoQnamed1), 23 }, { id(EspIds::kInfoQnamee1), 24 },
+			{ id(EspIds::kInfoQtie1), 25 }, { id(EspIds::kInfoQend1), 26 } };
 		g_guards = RE::TESForm::LookupByID<RE::TESFaction>(EspIds::kGuardFaction);
 		g_ready = g_faction && g_price && g_glow && g_topicPay && g_topicBroke && g_gold && g_infoPay[0] && g_infoPay[1] &&
 		          g_infoReport[0] && g_infoReport[1] && g_topicBounty && g_guardBounty && g_infoBounty;

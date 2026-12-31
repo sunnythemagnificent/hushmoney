@@ -14,6 +14,7 @@ namespace Contracts
 	void Bounties(RE::Actor* a_guard);  // "Any bounties going?"
 	void AskedForWork(RE::FormID a_speaker);  // an innkeeper, asked about work or rumours
 	void TurnIn(RE::Actor* a_guard);    // "I've brought your bounty."
+	void Choose(RE::Actor* a_who, bool a_tie);  // someone who gave up: tie their hands, or finish it
 	void Interview(RE::Actor* a_who);   // "Did you see anything strange?"
 	bool CanInterview();
 	bool CanTurnIn();

@@ -14,6 +14,9 @@ namespace Contracts
 	namespace
 	{
 		constexpr RE::FormID kXMarker = 0x3B;
+		RE::TESFaction*     g_captive = nullptr;  // ours, friendly to you: whoever has given up to you
+		RE::TESFaction*     g_yield = nullptr;    // and while they're waiting to hear what happens to them
+		std::uint32_t       g_beat = 0;           // ticks, about one a second
 		RE::TESBoundObject* g_sack = nullptr;
 		RE::TESObjectARMO*  g_noHead = nullptr;
 		RE::TESBoundObject* g_scrap = nullptr;
@@ -514,6 +517,71 @@ namespace Contracts
 			Notices::Point(c, target);
 		}
 
+		bool Yielded(RE::Actor* a) { return g_yield && a->IsInFaction(g_yield); }
+		bool Captive(RE::Actor* a) { return g_captive && a->IsInFaction(g_captive); }
+
+		void Calm(RE::Actor* a)
+		{
+			if (a->IsInCombat()) {
+				if (auto* lists = RE::ProcessLists::GetSingleton()) {
+					lists->StopCombatAndAlarmOnActor(a, false);
+				}
+			}
+			a->AsActorValueOwner()->SetActorValue(RE::ActorValue::kAggression, 0.0f);
+			a->AsActorValueOwner()->SetActorValue(RE::ActorValue::kAssistance, 0.0f);
+			if (g_captive && !Captive(a)) {
+				a->AddToFaction(g_captive, 0);
+			}
+			a->DrawWeaponMagicHands(false);
+		}
+
+		// bound and walking: they stay with you, however you travel, with their hands tied
+		void Escort(RE::Actor* a)
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			Calm(a);
+			auto* here = player->GetParentCell();
+			auto* there = a->GetParentCell();
+			const bool apart = here && there != here && (here->IsInteriorCell() || (there && there->IsInteriorCell()));
+			if (apart || a->GetPosition().GetDistance(player->GetPosition()) > 3000.0f) {
+				a->MoveTo(player);
+			}
+			Util::Papyrus(a, "KeepOffsetFromActor",
+				RE::MakeFunctionArguments(static_cast<RE::Actor*>(player), 0.0f, -120.0f, 0.0f, 0.0f, 0.0f, 0.0f, 300.0f, 100.0f));
+			// the game's own tied-hands pose; a door, a stumble or a load drops it, so it's put back every few seconds
+			if (a->Is3DLoaded() && g_beat % 4 == 0) {
+				a->NotifyAnimationGraph("OffsetBoundStandingStart");
+			}
+		}
+
+		// someone beaten throws down their weapon: the fight ends and they can be talked to, with the choice as dialogue
+		void Yield(RE::FormID a_id)
+		{
+			auto* a = Util::ActorByID(a_id);
+			if (!a) {
+				return;
+			}
+			Util::Papyrus(a, "RemoveFromAllFactions", RE::MakeFunctionArguments());
+			Util::Notify(fmt::format("{} throws down their weapon. Speak to them.", Util::NameOf(a)));
+			// (the factions go a moment later, so ours is added after that)
+			Util::Later(500, [a_id] {
+				auto* t = Util::ActorByID(a_id);
+				if (!t || t->IsDead() || !g_yield) {
+					return;
+				}
+				t->AddToFaction(g_yield, 0);
+				Calm(t);
+				Util::Later(1200, [a_id] {
+					auto* x = Util::ActorByID(a_id);
+					auto* ui = RE::UI::GetSingleton();
+					if (x && ui && !x->IsDead() && x->Is3DLoaded() && !x->IsInCombat() && Yielded(x) && !ui->GameIsPaused() &&
+						!ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) {
+						x->ActivateRef(RE::PlayerCharacter::GetSingleton(), 0, nullptr, 1, false);
+					}
+				});
+			});
+		}
+
 		void Targets()
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
@@ -531,15 +599,7 @@ namespace Contracts
 						c.done = 0;  // died on the way: bring proof instead
 						continue;
 					}
-					// bound and walking: they stay with you, however you travel
-					if (a->GetPosition().GetDistance(player->GetPosition()) > 3000.0f) {
-						a->MoveTo(player);
-					}
-					if (a->IsInCombat()) {
-						a->StopCombat();
-					}
-					Util::Papyrus(a, "KeepOffsetFromActor",
-						RE::MakeFunctionArguments(static_cast<RE::Actor*>(player), 0.0f, -120.0f, 0.0f, 0.0f, 0.0f, 0.0f, 300.0f, 100.0f));
+					Escort(a);
 					continue;
 				}
 				if (!Open(c)) {
@@ -561,50 +621,46 @@ namespace Contracts
 					}
 					continue;
 				}
+				if (Yielded(a)) {
+					Calm(a);
+					continue;
+				}
 				// wanted alive: beaten, they give up
 				const float health = a->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth);
 				const float max = a->GetActorValueMax(RE::ActorValue::kHealth);
-				if (a->Is3DLoaded() && a->IsInCombat() && max > 0.0f && health / max < 0.3f && !g_asked.contains(c.target)) {
+				if (a->Is3DLoaded() && a->IsInCombat() && max > 0.0f && health / max < 0.3f && !Captive(a) && !g_asked.contains(c.target)) {
 					g_asked.insert(c.target);
-					const auto id = c.target;
-					Util::Ask(fmt::format("{} throws down their weapon. \"Enough!\"", c.title), { "Tie them up", "Finish it" }, [id](int i) {
-						if (i != 0) {
-							return;
-						}
-						for (auto& x : Law::Get().contracts) {
-							if (x.target == id && Open(x)) {
-								x.done = 1;
-								if (auto* t = Util::ActorByID(id)) {
-									Util::Papyrus(t, "RemoveFromAllFactions", RE::MakeFunctionArguments());
-									t->AsActorValueOwner()->SetActorValue(RE::ActorValue::kAggression, 0.0f);  // no second try
-									t->StopCombat();
-								}
-								Util::Notify(fmt::format("{} is bound. Walk them to a guard to be paid.", x.title));
-							}
-						}
-					}, c.title);
+					Yield(c.target);
 				}
 			}
 		}
 
-		void GiveUp()  // a beaten culprit gives up and is marched off
+		void GiveUp()  // a beaten culprit gives up, and can be marched to a guard
 		{
 			for (const auto& c : Law::Get().cases) {
 				auto* a = c.innocent && c.stage != Law::Stage::kClosed ? Util::ActorByID(c.culprit) : nullptr;
-				if (!a || a->IsDead() || a->IsDisabled() || !a->Is3DLoaded() || !a->IsInCombat() || g_asked.contains(c.culprit)) {
+				if (!a || a->IsDead() || a->IsDisabled()) {
+					continue;
+				}
+				if (Yielded(a)) {
+					Calm(a);
+					continue;
+				}
+				if (Captive(a)) {
+					Escort(a);
+					if (Util::NearestGuard(a, 600.0f)) {
+						Util::Notify(fmt::format("The guards take {} away.", Util::NameOf(a)));
+						a->Disable();
+					}
+					continue;
+				}
+				if (!a->Is3DLoaded() || !a->IsInCombat() || g_asked.contains(c.culprit)) {
 					continue;
 				}
 				const float max = a->GetActorValueMax(RE::ActorValue::kHealth);
 				if (max > 0.0f && a->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth) / max < 0.3f) {
 					g_asked.insert(c.culprit);
-					const auto id = c.culprit;
-					Util::Ask(fmt::format("{} yields. \"All right! It was me.\"", Util::NameOf(a)), { "March them to the guards", "Finish it" },
-						[id](int i) {
-							if (auto* t = Util::ActorByID(id); i == 0 && t) {
-								t->StopCombat();
-								t->Disable();
-							}
-						}, Util::NameOf(a));
+					Yield(c.culprit);
 				}
 			}
 		}
@@ -937,6 +993,8 @@ namespace Contracts
 	void OnDataLoaded()
 	{
 		auto* dh = RE::TESDataHandler::GetSingleton();
+		g_captive = dh->LookupForm<RE::TESFaction>(EspIds::kCaptiveFaction, EspIds::kPlugin);
+		g_yield = dh->LookupForm<RE::TESFaction>(EspIds::kYieldFaction, EspIds::kPlugin);
 		g_sack = dh->LookupForm<RE::TESObjectMISC>(EspIds::kSack, EspIds::kPlugin);
 		g_noHead = dh->LookupForm<RE::TESObjectARMO>(EspIds::kNoHead, EspIds::kPlugin);
 		g_scrap = dh->LookupForm<RE::TESObjectMISC>(EspIds::kScrap, EspIds::kPlugin);
@@ -1004,8 +1062,38 @@ namespace Contracts
 		events->AddEventSink<RE::TESActivateEvent>(&board);
 	}
 
+	void Choose(RE::Actor* a_who, bool a_tie)
+	{
+		if (!a_who || !g_yield || !g_captive || !a_who->IsInFaction(g_yield)) {
+			return;
+		}
+		a_who->RemoveFromFaction(g_yield);
+		const auto id = a_who->GetFormID();
+		if (a_tie) {
+			for (auto& x : Law::Get().contracts) {
+				if (x.target == id && Open(x)) {
+					x.done = 1;
+				}
+			}
+			g_beat = 0;
+			Util::Notify(fmt::format("{} is bound. Walk them to a guard.", Util::NameOf(a_who)));
+			return;
+		}
+		// a bandit again first, so finishing them is no crime
+		a_who->RemoveFromFaction(g_captive);
+		if (auto* bandits = RE::TESForm::LookupByID<RE::TESFaction>(0x0001BCC0)) {
+			a_who->AddToFaction(bandits, 0);
+		}
+		Util::Later(1500, [id] {  // after they've had their last word
+			if (auto* t = Util::ActorByID(id); t && !t->IsDead()) {
+				Util::Papyrus(t, "Kill", RE::MakeFunctionArguments(static_cast<RE::Actor*>(RE::PlayerCharacter::GetSingleton())));
+			}
+		});
+	}
+
 	void Update(float a_now)
 	{
+		++g_beat;
 		if (Config::Get().bounties) {
 			Targets();
 		}
