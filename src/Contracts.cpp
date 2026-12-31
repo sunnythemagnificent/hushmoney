@@ -24,6 +24,7 @@ namespace Contracts
 		RE::TESBoundObject* g_bundle = nullptr;
 		float               g_health = 0.0f;
 		std::unordered_set<RE::FormID> g_asked;  // yield offered, or witness already questioned
+		std::unordered_map<RE::FormID, int> g_offered;  // how often a beaten one has tried to speak up (-1: they have)
 
 		bool Open(const Law::Contract& c) { return c.done == 0 || c.done == 3; }  // 3: the sack is on the body
 
@@ -403,6 +404,7 @@ namespace Contracts
 			c.place = Law::PlaceName();
 			s.cases.push_back(c);
 			g_asked.clear();
+			g_offered.clear();
 			// the culprit holds the goods, and something of theirs lies where it happened
 			if (g_bundle) {
 				culprit->AddObjectToContainer(g_bundle, nullptr, 1, nullptr);
@@ -585,15 +587,32 @@ namespace Contracts
 				}
 				t->AddToFaction(g_yield, 0);
 				Calm(t);
-				Util::Later(1200, [a_id] {
-					auto* x = Util::ActorByID(a_id);
-					auto* ui = RE::UI::GetSingleton();
-					if (x && ui && !x->IsDead() && x->Is3DLoaded() && !x->IsInCombat() && Yielded(x) && !ui->GameIsPaused() &&
-						!ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) {
-						x->ActivateRef(RE::PlayerCharacter::GetSingleton(), 0, nullptr, 1, false);
-					}
-				});
 			});
+		}
+
+		// the beaten one speaks first, once the fighting around you is over and you're near (three tries, then it's up to you)
+		void Offer(RE::Actor* a)
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			auto* ui = RE::UI::GetSingleton();
+			auto* topics = RE::MenuTopicManager::GetSingleton();
+			auto& tries = g_offered[a->GetFormID()];
+			if (tries < 0 || !ui || !topics) {
+				return;
+			}
+			if (ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) {
+				auto speaker = topics->speaker.get();
+				if (speaker && speaker->GetFormID() == a->GetFormID()) {
+					tries = -1;
+				}
+				return;
+			}
+			if (tries < 3 && g_beat % 4 == 0 && !ui->GameIsPaused() && !player->IsInCombat() && a->Is3DLoaded() &&
+				a->GetPosition().GetDistance(player->GetPosition()) < 500.0f) {
+				++tries;
+				spdlog::info("{} has given up: opening the conversation (try {})", Util::NameOf(a), tries);
+				a->ActivateRef(player, 0, nullptr, 1, false);
+			}
 		}
 
 		void Targets()
@@ -637,6 +656,7 @@ namespace Contracts
 				}
 				if (Yielded(a)) {
 					Calm(a);
+					Offer(a);
 					continue;
 				}
 				// wanted alive: beaten, they give up
@@ -658,6 +678,7 @@ namespace Contracts
 				}
 				if (Yielded(a)) {
 					Calm(a);
+					Offer(a);
 					continue;
 				}
 				if (Captive(a)) {
@@ -1076,7 +1097,11 @@ namespace Contracts
 		events->AddEventSink<RE::TESActivateEvent>(&board);
 	}
 
-	void Forget(RE::FormID a_id) { g_asked.erase(a_id); }
+	void Forget(RE::FormID a_id)
+	{
+		g_asked.erase(a_id);
+		g_offered.erase(a_id);
+	}
 
 	int Attackers(int a_count)
 	{
