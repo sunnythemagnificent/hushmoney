@@ -555,7 +555,7 @@ namespace Contracts
 		}
 
 		// someone beaten throws down their weapon: the fight ends and they can be talked to, with the choice as dialogue
-		void Yield(RE::FormID a_id)
+		void Surrender(RE::FormID a_id)
 		{
 			auto* a = Util::ActorByID(a_id);
 			if (!a) {
@@ -630,7 +630,7 @@ namespace Contracts
 				const float max = a->GetActorValueMax(RE::ActorValue::kHealth);
 				if (a->Is3DLoaded() && a->IsInCombat() && max > 0.0f && health / max < 0.3f && !Captive(a) && !g_asked.contains(c.target)) {
 					g_asked.insert(c.target);
-					Yield(c.target);
+					Surrender(c.target);
 				}
 			}
 		}
@@ -660,7 +660,7 @@ namespace Contracts
 				const float max = a->GetActorValueMax(RE::ActorValue::kHealth);
 				if (max > 0.0f && a->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth) / max < 0.3f) {
 					g_asked.insert(c.culprit);
-					Yield(c.culprit);
+					Surrender(c.culprit);
 				}
 			}
 		}
