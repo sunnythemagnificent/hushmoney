@@ -41,6 +41,31 @@ namespace Logic
 		       a_said.find("rumour") != std::string::npos;
 	}
 
+	// is a_name one of the names in a comma-separated list? Case and the spaces around each don't matter.
+	inline bool Listed(std::string_view a_list, std::string_view a_name)
+	{
+		const auto tidy = [](std::string_view a_in) {
+			while (!a_in.empty() && std::isspace(static_cast<unsigned char>(a_in.front()))) {
+				a_in.remove_prefix(1);
+			}
+			while (!a_in.empty() && std::isspace(static_cast<unsigned char>(a_in.back()))) {
+				a_in.remove_suffix(1);
+			}
+			std::string out{ a_in };
+			std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+			return out;
+		};
+		const auto name = tidy(a_name);
+		while (!name.empty() && !a_list.empty()) {
+			const auto comma = a_list.find(',');
+			if (tidy(a_list.substr(0, comma)) == name) {
+				return true;
+			}
+			a_list.remove_prefix(comma == std::string_view::npos ? a_list.size() : comma + 1);
+		}
+		return false;
+	}
+
 	// the bounty that goes on when a case is pinned on you
 	inline int WantedGold(int a_held, int a_convictions, bool a_assaultOrGrave, bool a_thaneNotMurder, bool a_solitude)
 	{

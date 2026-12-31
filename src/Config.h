@@ -38,6 +38,7 @@ namespace Config
 		bool bounties = true;
 		bool innkeeperWork = true;  // asking an innkeeper about work or rumours also offers bounties
 		bool talos = true;          // the Thalmor arrest you for worshipping Talos
+		std::string guardNames = "Blackthorn Guard";  // other mods' guards, by name, commas between
 		int  coldPetty = 3;
 		int  coldSerious = 5;
 		int  coldMurder = 15;

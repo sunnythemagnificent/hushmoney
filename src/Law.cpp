@@ -12,6 +12,7 @@
 #include "Talk.h"
 #include "Config.h"
 #include "Contracts.h"
+#include "EspIds.h"
 #include "Justice.h"
 #include "Notices.h"
 #include "Posters.h"
@@ -479,6 +480,43 @@ namespace Law
 				}
 				return gone;
 			});
+		}
+
+		// guards from other mods who aren't in the game's guard faction: added to it, for the hold you meet them in
+		void OtherGuards()
+		{
+			const auto& names = Config::Get().guardNames;
+			auto*       guards = RE::TESForm::LookupByID<RE::TESFaction>(EspIds::kGuardFaction);
+			auto*       player = RE::PlayerCharacter::GetSingleton();
+			if (names.empty() || !guards) {
+				return;
+			}
+			for (auto* a : Util::Nearby(8000.0f)) {
+				auto*       base = a->GetActorBase();
+				const char* name = base ? base->GetName() : nullptr;
+				if (!name || !Util::IsPerson(a) || !Logic::Listed(names, name)) {
+					continue;
+				}
+				// hired as your follower, they're off duty
+				if (a->IsPlayerTeammate()) {
+					if (Util::IsGuard(a)) {
+						a->RemoveFromFaction(guards);
+						Util::Papyrus(a, "SetCrimeFaction", RE::MakeFunctionArguments(static_cast<RE::TESFaction*>(nullptr)));
+					}
+					continue;
+				}
+				if (a->IsHostileToActor(player)) {
+					continue;
+				}
+				if (!Util::IsGuard(a)) {
+					a->AddToFaction(guards, 0);
+					spdlog::info("{} now counts as a guard", name);
+				}
+				auto* hold = g_state.hold ? RE::TESForm::LookupByID<RE::TESFaction>(g_state.hold) : nullptr;
+				if (hold && !a->GetCrimeFaction()) {
+					Util::Papyrus(a, "SetCrimeFaction", RE::MakeFunctionArguments(static_cast<RE::TESFaction*>(hold)));
+				}
+			}
 		}
 
 		void Patrol(float a_now)
@@ -1087,6 +1125,7 @@ namespace Law
 			}
 			Investigate(now);
 		}
+		OtherGuards();
 		Patrol(now);
 		Watch::Update(g_tick, now);
 		Justice::Update(now);

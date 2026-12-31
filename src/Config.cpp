@@ -44,6 +44,9 @@ namespace Config
 		g_s.bounties = ReadBool("Law", "Bounties", d.bounties);
 		g_s.innkeeperWork = ReadBool("Law", "InnkeeperWork", d.innkeeperWork);
 		g_s.talos = ReadBool("Law", "Talos", d.talos);
+		char names[1024]{};
+		::GetPrivateProfileStringA("Law", "GuardNames", d.guardNames.c_str(), names, sizeof(names), kPath);
+		g_s.guardNames = names;
 		g_s.townSeconds = std::clamp(ReadInt("Law", "TownSeconds", d.townSeconds), 20, 600);
 		g_s.coldPetty = std::clamp(ReadInt("Law", "ColdPetty", d.coldPetty), 1, 60);
 		g_s.coldSerious = std::clamp(ReadInt("Law", "ColdSerious", d.coldSerious), 1, 90);

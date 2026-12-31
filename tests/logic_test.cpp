@@ -39,6 +39,12 @@ int main()
 	CHECK(Logic::AsksForWork("HuntHold.esp", "Is there any work for a hunter?"), false);
 	CHECK(Logic::AsksForWork("Skyrim.esm", "I'd like to rent a room."), false);
 
+	CHECK(Logic::Listed("Blackthorn Guard", "Blackthorn Guard"), true);
+	CHECK(Logic::Listed("Some Guard, blackthorn guard ", "Blackthorn Guard"), true);
+	CHECK(Logic::Listed("Blackthorn Guard", "Blackthorn"), false);
+	CHECK(Logic::Listed("Blackthorn Guard,", ""), false);
+	CHECK(Logic::Listed("", "Blackthorn Guard"), false);
+
 	if (!failures) {
 		std::puts("all logic checks passed");
 	}
