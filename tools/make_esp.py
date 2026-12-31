@@ -45,7 +45,9 @@ IDS = {"Quest": 0x800, "Price": 0x801, "Faction": 0x802, "Glow": 0x803, "GuardBo
        "NoHeadArgonianAA": 0x80B, "Scrap": 0x80C, "Bundle": 0x80D, "Poster": 0x80E,
        "CanTell": 0x84A, "Letter": 0x84B,
        "LetterAssault": 0x84C, "LetterGrave": 0x84D, "LetterMurder": 0x84E,
-       "CourierFaction": 0x8BB, "CaptiveFaction": 0x8BC, "YieldFaction": 0x8BD, "BlackmailFaction": 0x8BE, "AskFaction": 0x84F, "AskStage": 0x880, "NameCount": 0x881, "AskKind": 0x899}
+       "CourierFaction": 0x8BB, "CaptiveFaction": 0x8BC, "YieldFaction": 0x8BD, "BlackmailFaction": 0x8BE,
+       "CanStand": 0x8BF, "TrialStage": 0x907, "TrialNames": 0x908, "CanHire": 0x909, "CanHear": 0x90A,
+       "TrialFaction": 0x90B, "PayrollFaction": 0x90C, "AskFaction": 0x84F, "AskStage": 0x880, "NameCount": 0x881, "AskKind": 0x899}
 TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Broke's with the price)
     ("greet", "HM_Stop", "hello", None),   # what a guard says as their questioning opens
     ("pay", "HM_Pay", "top", "Here's the gold. You didn't see anything."),
@@ -79,13 +81,27 @@ TOPICS = [  # key, editor ID, kind, player's line (the DLL rewrites Pay's and Br
     ("qend", "HM_Qend", "top", "It ends here. (Kill them)"),
     ("bmpay", "HM_Bmpay", "top", "Here's more gold."),   # someone you paid once, back for more (the DLL writes the sum)
     ("bmno", "HM_Bmno", "top", "You've had all you're getting."),
+    ("hire", "HM_Hire", "top", "I could use a friend in the watch. (500 gold a week)"),
+    ("fix", "HM_Fix", "top", "Make a problem disappear. (750 gold)"),
+    ("stand", "HM_Stand", "top", "I'll answer for the charges. (Stand trial)"),
+    ("qhear", "HM_Qhear", "top", "I demand a hearing before the Jarl."),
+    ("qtinnocent", "HM_Qtinnocent", "top", "I'm innocent."),
+    ("qtpay", "HM_Qtpay", "top", "I'll pay a settlement."),   # the DLL writes the sum
+    ("qtcall", "HM_Qtcall", "top", "I call a witness."),
+    ("qtconfess", "HM_Qtconfess", "top", "I confess."),
+    *[(f"qtname{c}", f"HM_Qtname{c}", "top", "I call them.") for c in "abcde"],   # the DLL writes the names
+    ("qtnever", "HM_Qtnever", "top", "No one. Forget it."),
 ]
+_COURT = ("hire", "fix", "stand", "qhear", "qtinnocent", "qtpay", "qtcall", "qtconfess",
+          "qtnamea", "qtnameb", "qtnamec", "qtnamed", "qtnamee", "qtnever")
 TOPIC_ID = {"pay": 0x811, "broke": 0x812, "refuse": 0x813, "bounty": 0x814,
             "charm": 0x815, "threat": 0x816, "news": 0x817, "bounts": 0x818, "turnin": 0x819, "ask": 0x81A, "tell": 0x81B,
             "ledger": 0x85B, "qserve": 0x85C, "qwork": 0x85D, "qdeny": 0x850, "qblame": 0x851, "qbribe": 0x852, "qconfess": 0x853, "qwalk": 0x854, "qnever": 0x855, "qnamea": 0x856, "qnameb": 0x857, "qnamec": 0x858, "qnamed": 0x859, "qnamee": 0x85A, "greet": 0x89A, "cbuy": 0x8F0, "cthreat": 0x8F1, "qtie": 0x8F7, "qend": 0x8F8, "bmpay": 0x900, "bmno": 0x901}  # (0x810: HM_Hello, dropped)
 BRANCH_ID = {"pay": 0x821, "broke": 0x822, "refuse": 0x823, "bounty": 0x824,
              "charm": 0x825, "threat": 0x826, "news": 0x827, "bounts": 0x828, "turnin": 0x829, "ask": 0x82A, "tell": 0x82B,
              "ledger": 0x86B, "qserve": 0x86C, "qwork": 0x86D, "qdeny": 0x860, "qblame": 0x861, "qbribe": 0x862, "qconfess": 0x863, "qwalk": 0x864, "qnever": 0x865, "qnamea": 0x866, "qnameb": 0x867, "qnamec": 0x868, "qnamed": 0x869, "qnamee": 0x86A, "cbuy": 0x8F2, "cthreat": 0x8F3, "qtie": 0x8F9, "qend": 0x8FA, "bmpay": 0x902, "bmno": 0x903}
+TOPIC_ID.update({k: 0x910 + i for i, k in enumerate(_COURT)})   # only ever add at the end of _COURT
+BRANCH_ID.update({k: 0x930 + i for i, k in enumerate(_COURT)})
 
 # INFOs: key, topic, flags, the NPC's line, emotion (type, value), seconds of silence for its voice file
 #   emotion: 0 Neutral 1 Anger 2 Disgust 3 Fear 4 Sad 5 Happy 6 Surprise
@@ -136,6 +152,20 @@ INFOS = [
     ("Qend1", "qend", GOODBYE, "No! Wait!", (3, 80), 1.6),
     ("Bmpay1", "bmpay", GOODBYE, "Pleasure. You won't hear from me again.", (5, 40), 2.6),
     ("Bmno1", "bmno", GOODBYE, "Then the guards will hear all of it.", (1, 50), 2.6),
+    ("Hire1", "hire", GOODBYE, "A friend. I like the sound of that.", (5, 40), 2.4),
+    ("Fix1", "fix", GOODBYE, "I'll see what goes missing.", (0, 40), 2.0),
+    ("Stand1", "stand", 0, "Very well. Speak, and I will judge.", (0, 50), 2.6),
+    ("Qhear1", "qhear", GOODBYE, "Then the Jarl can decide. Move.", (1, 30), 2.4),
+    ("Qtinnocent1", "qtinnocent", GOODBYE, "I have heard enough.", (0, 50), 2.0),
+    ("Qtpay1", "qtpay", GOODBYE, "Gold speaks too.", (0, 40), 2.0),
+    ("Qtcall1", "qtcall", 0, "Then name them.", (0, 40), 1.6),
+    ("Qtconfess1", "qtconfess", GOODBYE, "At least you are honest.", (0, 50), 2.0),
+    ("Qtnamea1", "qtnamea", 0, "Let them speak.", (0, 40), 1.6),
+    ("Qtnameb1", "qtnameb", 0, "Let them speak.", (0, 40), 1.6),
+    ("Qtnamec1", "qtnamec", 0, "Let them speak.", (0, 40), 1.6),
+    ("Qtnamed1", "qtnamed", 0, "Let them speak.", (0, 40), 1.6),
+    ("Qtnamee1", "qtnamee", 0, "Let them speak.", (0, 40), 1.6),
+    ("Qtnever1", "qtnever", 0, "Then speak for yourself.", (0, 40), 2.0),
 ]
 INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bounty1": 0x837,
            "Charm1": 0x838, "Threat1": 0x839, "News1": 0x83A, "Bounts1": 0x83B, "TurnIn1": 0x83C, "Ask1": 0x83D, "Tell1": 0x83E,
@@ -144,6 +174,9 @@ INFO_ID = {"Pay1": 0x833, "Pay2": 0x834, "Broke1": 0x835, "Refuse1": 0x836, "Bou
            "CourierHello": 0x8F4, "Cbuy1": 0x8F5, "Cthreat1": 0x8F6,
            "Yield1": 0x8FB, "Qtie1": 0x8FC, "Qend1": 0x8FD,
            "Blackmail1": 0x904, "Bmpay1": 0x905, "Bmno1": 0x906}   # (0x830-0x832: the greetings, dropped)
+
+
+INFO_ID.update({f"{k.capitalize()}1": 0x950 + i for i, k in enumerate(_COURT)})
 
 
 def fid(local): return M | local
@@ -177,6 +210,7 @@ def group(label, payload, gtype=0):
 
 # ---- conditions: func(p1) <op> value. op: 0 ==, 1 !=, 2 >, 3 >=, 4 <, 5 <=
 GET_ITEM_COUNT, GET_IN_FACTION, GET_GLOBAL = 47, 71, 74
+JARL_FACTION = 0x00050920
 RUN_ON_SUBJECT, RUN_ON_REFERENCE = 0, 2
 EQ, NE, GT, GE, LT, LE = 0, 1, 2, 3, 4, 5
 
@@ -226,6 +260,21 @@ for _i, _k in enumerate(("qnamea", "qnameb", "qnamec", "qnamed", "qnamee")):
 for _i in range(len(ACCUSATIONS)):
     CONDITIONS[f"Stop{_i + 1}"] = asked(1) + ctda(GET_GLOBAL, EQ, _i, fid(IDS["AskKind"]))
 CONDITIONS["Arrest1"] = asked(3)
+CONDITIONS["qhear"] = asked(3) + flag("CanHear")
+CONDITIONS["hire"] = guard() + flag("CanHire")
+CONDITIONS["fix"] = ctda(GET_IN_FACTION, EQ, 1, fid(IDS["PayrollFaction"]))
+CONDITIONS["stand"] = ctda(GET_IN_FACTION, EQ, 1, JARL_FACTION) + flag("CanStand")
+
+
+def heard(stage):   # the Jarl hearing you
+    return ctda(GET_IN_FACTION, EQ, 1, fid(IDS["TrialFaction"])) + ctda(GET_GLOBAL, EQ, stage, fid(IDS["TrialStage"]))
+
+
+for _k in ("qtinnocent", "qtpay", "qtcall", "qtconfess"):
+    CONDITIONS[_k] = heard(1)
+CONDITIONS["qtnever"] = heard(2)
+for _i, _c in enumerate("abcde"):
+    CONDITIONS[f"qtname{_c}"] = heard(2) + ctda(GET_GLOBAL, GE, _i + 1, fid(IDS["TrialNames"]))
 for _k in ("Blackmail1", "bmpay", "bmno"):   # the speaker is back for more
     CONDITIONS[_k] = ctda(GET_IN_FACTION, EQ, 1, fid(IDS["BlackmailFaction"]))
 for _k in ("Yield1", "qtie", "qend"):   # the speaker has given up and is waiting to hear what happens
@@ -307,7 +356,9 @@ def yield_factions():   # hidden. Captive: a friend of yours, so no fight starts
     yielded = sub("EDID", zstr("HM_YieldFaction")) + sub("DATA", u32(0x1)) + sub("CRVA", b"\0" * 20)
     mail = sub("EDID", zstr("HM_BlackmailFaction")) + sub("DATA", u32(0x1)) + sub("CRVA", b"\0" * 20)
     return (record("FACT", fid(IDS["CaptiveFaction"]), captive) + record("FACT", fid(IDS["YieldFaction"]), yielded) +
-            record("FACT", fid(IDS["BlackmailFaction"]), mail))
+            record("FACT", fid(IDS["BlackmailFaction"]), mail) +
+            b"".join(record("FACT", fid(IDS[k]), sub("EDID", zstr("HM_" + k)) + sub("DATA", u32(0x1)) + sub("CRVA", b"\0" * 20))
+                     for k in ("TrialFaction", "PayrollFaction")))
 
 
 def faction():
@@ -533,6 +584,7 @@ def build(life_detected):
     COUNT = 0
     armor, addons = headless()
     globs = price_global() + guard_bounty_global() + flag_global("Interview", "HM_Interview") + flag_global("TurnIn", "HM_CanTurnIn") + flag_global("CanTell", "HM_CanTell") + flag_global("AskStage", "HM_AskStage") + flag_global("NameCount", "HM_NameCount") + flag_global("AskKind", "HM_AskKind")
+    globs += b"".join(flag_global(k, "HM_" + k) for k in ("CanStand", "TrialStage", "TrialNames", "CanHire", "CanHear"))
     body = (group("GLOB", globs) + group("FACT", faction() + ask_faction() + yield_factions() + courier_faction()) + group("EFSH", glow(life_detected)) + group("MISC", sack() + clue_item("Scrap", "HM_Scrap", "Torn Scrap", 0) +
                                                                           clue_item("Bundle", "HM_Bundle", "Bundle of Stolen Goods", 75)) +
             group("ACTI", poster()) +
@@ -569,7 +621,7 @@ def write_ids():
         f"\tinline constexpr RE::FormID kGlow = 0x{IDS['Glow']:X};",
         f"\tinline constexpr RE::FormID kGuardBounty = 0x{IDS['GuardBounty']:X};",
     ]
-    for k in ("Interview", "TurnIn", "Sack", "NoHead", "Scrap", "Bundle", "Poster", "CourierFaction", "CaptiveFaction", "YieldFaction", "BlackmailFaction", "CanTell", "Letter", "AskFaction", "AskStage", "NameCount", "AskKind"):
+    for k in ("Interview", "TurnIn", "Sack", "NoHead", "Scrap", "Bundle", "Poster", "CourierFaction", "CaptiveFaction", "YieldFaction", "BlackmailFaction", "CanStand", "TrialStage", "TrialNames", "CanHire", "CanHear", "TrialFaction", "PayrollFaction", "CanTell", "Letter", "AskFaction", "AskStage", "NameCount", "AskKind"):
         lines.append(f"\tinline constexpr RE::FormID k{k} = 0x{IDS[k]:X};")
     for k, edid, *_ in TOPICS:
         lines.append(f"\tinline constexpr RE::FormID kTopic{k.capitalize()} = 0x{TOPIC_ID[k]:X};")

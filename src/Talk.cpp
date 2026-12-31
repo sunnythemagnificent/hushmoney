@@ -94,7 +94,7 @@ namespace Talk
 		}
 		Question q;
 		q.answer = [a_chosen, a_fallback](int i) {
-			if (i == 0 || i == 1) {
+			if (i == 0 || i == 1 || i == 2) {
 				a_chosen(i);
 			} else {
 				a_fallback();  // walked off: you're still under arrest
@@ -139,7 +139,7 @@ namespace Talk
 			q.named(who[a_what - 20]);
 		} else if (a_what >= 10 && a_what <= 14) {
 			q.answer(a_what - 10);
-		} else if (a_what == 16 || a_what == 17) {
+		} else if (a_what >= 16 && a_what <= 18) {
 			q.answer(a_what - 16);
 		}
 	}

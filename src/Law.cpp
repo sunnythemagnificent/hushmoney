@@ -11,6 +11,7 @@
 #include "Plant.h"
 #include "Talk.h"
 #include "Config.h"
+#include "Court.h"
 #include "Contracts.h"
 #include "EspIds.h"
 #include "Extras.h"
@@ -762,6 +763,8 @@ namespace Law
 
 	int SeverityOf(Kind a_kind) { return a_kind == Kind::kMurder ? 2 : a_kind == Kind::kAssault || a_kind == Kind::kGrave ? 1 : 0; }
 
+	bool Proof(const Case& c) { return Evidence(c); }
+
 	bool Open(const Case& c) { return c.stage == Stage::kReported || c.stage == Stage::kSuspect || c.stage == Stage::kInvestigating; }
 
 	std::uint32_t Convictions(RE::FormID a_hold)
@@ -1099,6 +1102,7 @@ namespace Law
 	{
 		Contracts::OnDataLoaded();
 		Extras::OnDataLoaded();
+		Court::OnDataLoaded();
 		Justice::OnDataLoaded();
 		Posters::OnDataLoaded();
 		Watch::OnDataLoaded();
@@ -1137,6 +1141,7 @@ namespace Law
 		Justice::Update(now);
 		Contracts::Update(now);
 		Extras::Update(now, g_tick);
+		Court::Update(now);
 		Posters::Update(now);
 		Notices::Update(now);
 		Courier::Update(now);
@@ -1171,6 +1176,7 @@ namespace Law
 		g_state = {};
 		Util::DropPopups();
 		Extras::Revert();
+		Court::Revert();
 		g_asking = false;
 		g_tick = 0.0f;
 		g_lastDay = -1.0f;

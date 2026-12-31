@@ -41,7 +41,8 @@ for formid, (tag, fields) in records.items():
 WANT = {"Quest": "QUST", "BountyQuests": "QUST", "CourierQuest": "QUST", "WitnessQuest": "QUST", "CulpritQuest": "QUST",
         "Price": "GLOB", "GuardBounty": "GLOB", "AskStage": "GLOB", "NameCount": "GLOB", "AskKind": "GLOB",
         "Interview": "GLOB", "TurnIn": "GLOB", "CanTell": "GLOB",
-        "WitnessFaction": "FACT", "AskFaction": "FACT", "CourierFaction": "FACT", "CaptiveFaction": "FACT", "YieldFaction": "FACT", "BlackmailFaction": "FACT", "Glow": "EFSH",
+        "WitnessFaction": "FACT", "AskFaction": "FACT", "CourierFaction": "FACT", "CaptiveFaction": "FACT", "YieldFaction": "FACT", "BlackmailFaction": "FACT", "TrialFaction": "FACT", "PayrollFaction": "FACT",
+    "CanStand": "GLOB", "TrialStage": "GLOB", "TrialNames": "GLOB", "CanHire": "GLOB", "CanHear": "GLOB", "Glow": "EFSH",
         "Sack": "MISC", "Scrap": "MISC", "Bundle": "MISC", "NoHead": "ARMO", "Poster": "ACTI", "Letter": "BOOK",
         "Notices": "BOOK", "Topic": "DIAL", "Info": "INFO"}
 header = open(os.path.join(ROOT, "src", "EspIds.h")).read().split("// Skyrim.esm")[0]

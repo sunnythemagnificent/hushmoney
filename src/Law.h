@@ -27,6 +27,7 @@ namespace Law
 	std::string Describe(const Looks& a_looks);
 	std::string Headline(const Case& a_case);
 	bool        Open(const Case& a_case);  // still being looked into
+	bool        Proof(const Case& a_case);  // you still carry what was taken
 	void        MakeWanted(Case& a_case, const std::string& a_why);
 	void        Paid(RE::FormID a_hold);  // you paid your bounty there: what it covered is done with
 }

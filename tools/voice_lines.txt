@@ -40,3 +40,17 @@ HM_Quest_HM_Qtie_000008FC_1.wav 2.4
 HM_Quest_HM_Qend_000008FD_1.wav 1.6
 HM_Quest_HM_Bmpay_00000905_1.wav 2.6
 HM_Quest_HM_Bmno_00000906_1.wav 2.6
+HM_Quest_HM_Hire_00000950_1.wav 2.4
+HM_Quest_HM_Fix_00000951_1.wav 2.0
+HM_Quest_HM_Stand_00000952_1.wav 2.6
+HM_Quest_HM_Qhear_00000953_1.wav 2.4
+HM_Quest_HM_Qtinnocent_00000954_1.wav 2.0
+HM_Quest_HM_Qtpay_00000955_1.wav 2.0
+HM_Quest_HM_Qtcall_00000956_1.wav 1.6
+HM_Quest_HM_Qtconfess_00000957_1.wav 2.0
+HM_Quest_HM_Qtnamea_00000958_1.wav 1.6
+HM_Quest_HM_Qtnameb_00000959_1.wav 1.6
+HM_Quest_HM_Qtnamec_0000095A_1.wav 1.6
+HM_Quest_HM_Qtnamed_0000095B_1.wav 1.6
+HM_Quest_HM_Qtnamee_0000095C_1.wav 1.6
+HM_Quest_HM_Qtnever_0000095D_1.wav 2.0

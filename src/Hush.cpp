@@ -27,6 +27,7 @@
 #include "Config.h"
 #include "EspIds.h"
 #include "Contracts.h"
+#include "Court.h"
 #include "Extras.h"
 #include "Courier.h"
 #include "Plant.h"
@@ -1160,6 +1161,8 @@ namespace Hush
 				Contracts::Choose(a, a_what == 25);
 			} else if (a_what == 27 || a_what == 28) {
 				Extras::Answer(a, a_what == 27);
+			} else if (a_what >= 30 && a_what <= 45) {
+				Court::Said(a, a_what);
 			} else if (a_what >= 10) {
 				Talk::Said(a_what);
 			} else {
@@ -1385,7 +1388,12 @@ namespace Hush
 			{ id(EspIds::kInfoQnamea1), 20 }, { id(EspIds::kInfoQnameb1), 21 }, { id(EspIds::kInfoQnamec1), 22 },
 			{ id(EspIds::kInfoQnamed1), 23 }, { id(EspIds::kInfoQnamee1), 24 },
 			{ id(EspIds::kInfoQtie1), 25 }, { id(EspIds::kInfoQend1), 26 },
-			{ id(EspIds::kInfoBmpay1), 27 }, { id(EspIds::kInfoBmno1), 28 } };
+			{ id(EspIds::kInfoBmpay1), 27 }, { id(EspIds::kInfoBmno1), 28 },
+			{ id(EspIds::kInfoQhear1), 18 }, { id(EspIds::kInfoStand1), 30 }, { id(EspIds::kInfoQtinnocent1), 31 },
+			{ id(EspIds::kInfoQtpay1), 32 }, { id(EspIds::kInfoQtcall1), 33 }, { id(EspIds::kInfoQtconfess1), 34 },
+			{ id(EspIds::kInfoQtnamea1), 35 }, { id(EspIds::kInfoQtnameb1), 36 }, { id(EspIds::kInfoQtnamec1), 37 },
+			{ id(EspIds::kInfoQtnamed1), 38 }, { id(EspIds::kInfoQtnamee1), 39 }, { id(EspIds::kInfoQtnever1), 40 },
+			{ id(EspIds::kInfoHire1), 41 }, { id(EspIds::kInfoFix1), 42 } };
 		g_guards = RE::TESForm::LookupByID<RE::TESFaction>(EspIds::kGuardFaction);
 		g_ready = g_faction && g_price && g_glow && g_topicPay && g_topicBroke && g_gold && g_infoPay[0] && g_infoPay[1] &&
 		          g_infoReport[0] && g_infoReport[1] && g_topicBounty && g_guardBounty && g_infoBounty;

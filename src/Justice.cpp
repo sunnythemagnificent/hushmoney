@@ -4,6 +4,7 @@
 // paying) to offer labour or, in Riften, a Guild rescue first. Longer for Dunmer, Altmer and Argonians in Windhelm.
 #include "Justice.h"
 #include "Config.h"
+#include "Court.h"
 #include "Hush.h"
 #include "Law.h"
 #include "Talk.h"
@@ -154,9 +155,17 @@ namespace Justice
 				for (const auto& c : Law::Get().cases) {
 					g_grave = g_grave || (c.hold == a_faction->GetFormID() && c.stage == Law::Stage::kWanted && c.kind == Law::Kind::kMurder);
 				}
-				const auto go = [=](int i) {
+				const auto jail = [=](bool a_labor) {
 					g_choosing = false;
-					Jail(a_faction, a_removeInventory, a_realJail, i == 1);
+					Jail(a_faction, a_removeInventory, a_realJail, a_labor);
+				};
+				const auto go = [=](int i) {
+					if (i == 2) {  // "I demand a hearing before the Jarl."
+						g_choosing = false;
+						Court::Hearing(a_faction, [=] { jail(false); });
+						return;
+					}
+					jail(i == 1);
 				};
 				const auto popup = [go] {
 					Util::Ask("The guard reaches for the irons.",
