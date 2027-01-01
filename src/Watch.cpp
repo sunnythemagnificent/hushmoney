@@ -172,6 +172,23 @@ namespace Watch
 			return false;
 		}
 
+		// your own property: a cell that belongs to you or your household (estates added by mods do this), or a player home
+		bool Yours(const RE::TESObjectCELL* a_cell, const RE::BGSLocation* a_here)
+		{
+			constexpr RE::FormID kPlayerFaction = 0x00000DB1;
+			if (auto* owner = a_cell ? const_cast<RE::TESObjectCELL*>(a_cell)->GetOwner() : nullptr) {
+				if (owner == RE::PlayerCharacter::GetSingleton()->GetActorBase() || owner->GetFormID() == kPlayerFaction) {
+					return true;
+				}
+			}
+			for (auto* loc = a_here; loc; loc = loc->parentLoc) {
+				if (loc->HasKeywordString("LocTypePlayerHouse")) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		// thefts nobody saw: the owner may notice
 		void Missing(float a_now)
 		{
@@ -182,6 +199,7 @@ namespace Watch
 			const int  more = g_stolen < 0 ? 0 : value - g_stolen;
 			g_stolen = value;
 			if (more >= 100 && g_clock - g_noticed > 5.0f && s.hold && s.thefts.size() < 8 && Missed(player->GetCurrentLocation()) &&
+				!Yours(player->GetParentCell(), player->GetCurrentLocation()) &&
 				Onlookers(3000.0f).empty() &&
 				Util::Roll(0, 99) < 35) {
 				Law::Theft t;
@@ -196,6 +214,17 @@ namespace Watch
 				t.cell = player->GetParentCell() ? player->GetParentCell()->GetFormID() : 0;
 				t.place = Law::PlaceName();
 				s.thefts.push_back(t);
+			}
+			// nothing goes "missing" from your own home: drop any an older version opened there
+			const auto at_home = [](RE::FormID a_cell) {
+				return a_cell && Yours(RE::TESForm::LookupByID<RE::TESObjectCELL>(a_cell), nullptr);
+			};
+			std::erase_if(s.thefts, [&](const Law::Theft& t) { return at_home(t.cell); });
+			for (auto& c : s.cases) {
+				if (c.kind == Law::Kind::kSteal && c.looks.faceHidden && !c.innocent && c.stage != Law::Stage::kClosed && at_home(c.cell)) {
+					c.stage = Law::Stage::kClosed;
+					spdlog::info("Dropped case {}: {} is your own property", c.id, c.place);
+				}
 			}
 			std::erase_if(s.thefts, [&](const Law::Theft& t) {
 				if (a_now < t.due) {
