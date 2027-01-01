@@ -1214,14 +1214,24 @@ namespace Contracts
 		return std::any_of(Law::Get().contracts.begin(), Law::Get().contracts.end(), [](const Law::Contract& c) { return c.done == 1 || c.done == 2; });
 	}
 
-	void TurnIn(RE::Actor*)
+	void TurnIn(RE::Actor* a_guard)
 	{
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		auto* gold = RE::TESForm::LookupByID<RE::TESBoundObject>(0xF);
+		// only the hold that posted a bounty pays it (a guard who names no hold speaks for the one you're standing in)
+		auto*       theirs = a_guard ? a_guard->GetCrimeFaction() : nullptr;
+		const auto  here = theirs ? theirs->GetFormID() : Law::Get().hold;
+		bool        ours = false;
+		RE::FormID  elsewhere = 0;
 		std::erase_if(Law::Get().contracts, [&](const Law::Contract& c) {
 			if (c.done != 1 && c.done != 2) {
 				return false;
 			}
+			if (c.hold && c.hold != here) {
+				elsewhere = c.hold;
+				return false;
+			}
+			ours = true;
 			if (c.done == 1) {  // the captive has to be here
 				auto* t = Util::ActorByID(c.target);
 				if (t && !t->IsDisabled()) {
@@ -1247,6 +1257,9 @@ namespace Contracts
 			Disband(c, false);
 			return true;
 		});
+		if (!ours && elsewhere) {
+			Util::Notify(fmt::format("\"Not our bounty. Take it to a guard in {}.\"", Law::HoldName(elsewhere)));
+		}
 	}
 
 	bool CanInterview()
