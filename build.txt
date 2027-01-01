@@ -1,0 +1,11 @@
+
+  CommonLibSSE.vcxproj -> D:\a\hushmoney\hushmoney\build\extern\CommonLibSSE-NG\Release\CommonLibSSE.lib
+  Hush.cpp
+  Law.cpp
+  Contracts.cpp
+  Court.cpp
+  Renown.cpp
+  __SneakthiefPlugin.cpp
+  Generating Code...
+     Creating library D:/a/hushmoney/hushmoney/build/Release/Sneakthief.lib and object D:/a/hushmoney/hushmoney/build/Release/Sneakthief.exp
+  Sneakthief.vcxproj -> D:\a\hushmoney\hushmoney\build\Release\Sneakthief.dll
