@@ -5,6 +5,7 @@
 #include "Justice.h"
 #include "Law.h"
 #include "Util.h"
+#include "Renown.h"
 
 #include <chrono>
 
@@ -201,6 +202,7 @@ namespace Court
 			const bool violent = c.kind == Law::Kind::kAssault || c.kind == Law::Kind::kMurder;
 			const auto extra = static_cast<std::int32_t>(c.bounty * (a_harsh - 1.0f));
 			g_judged.push_back(c.id);
+			Renown::Deed(c.hold, "the Jarl found you guilty", -6);
 			Bounty(g_trial->calm, g_trial->violent);
 			Law::MakeWanted(c, "Guilty.");
 			Leave();
@@ -258,6 +260,7 @@ namespace Court
 				player->RemoveItem(Gold(), price, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 				Forgive(*c);
 				c->stage = Law::Stage::kClosed;
+				Renown::Deed(c->hold, "you bought your way out before the Jarl", -2);
 				Bounty(g_trial->calm, g_trial->violent);
 				Leave();
 				Util::Notify("The Jarl accepts your settlement. The matter is closed.");
@@ -269,9 +272,11 @@ namespace Court
 					player->RemoveItem(Gold(), half, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 					Forgive(*c);
 					c->stage = Law::Stage::kClosed;
+					const auto a_hold = c->hold;
 					Bounty(g_trial->calm, g_trial->violent);
 					Leave();
 					Util::Notify(fmt::format("For your honesty the Jarl halves it: {} gold, and you walk free.", half));
+					Renown::Deed(a_hold, "you owned up before the Jarl", 2);
 					return;
 				}
 				Convict(*c, 1.0f);
@@ -281,7 +286,7 @@ namespace Court
 				(c->stage == Law::Stage::kWanted ? 15 : 0) + static_cast<int>((std::min)(Law::Convictions(c->hold), 3u)) * 10 +
 				(harsh > 1.0f ? 15 : 0) + Liar(*c);
 			const int speech = static_cast<int>(player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kSpeech));
-			const int defence = g_trial->defence + speech / 3 + (c->innocent ? 25 : 0) + (Law::Thane(c->hold) ? 15 : 0);
+			const int defence = g_trial->defence + Renown::Standing(c->hold) * 10 + speech / 3 + (c->innocent ? 25 : 0) + (Law::Thane(c->hold) ? 15 : 0);
 			const int chance = std::clamp(evidence - defence, 5, 95);
 			spdlog::info("Trial of case {}: {} against, {} for", c->id, evidence, defence);
 			if (Util::Roll(0, 99) < chance) {
@@ -290,6 +295,7 @@ namespace Court
 			}
 			Forgive(*c);
 			c->stage = Law::Stage::kClosed;
+			Renown::Deed(c->hold, "the Jarl cleared you", 3);
 			Bounty(g_trial->calm, g_trial->violent);
 			Leave();
 			Util::Notify("Not guilty. The Jarl dismisses the charge.");
@@ -446,6 +452,7 @@ namespace Court
 					a_guard->RemoveFromFaction(g_friend);
 				}
 				s.payroll = 0;
+				Renown::Deed(open->hold, "you were caught paying off the watch", -5);
 				Law::MakeWanted(*open, fmt::format("{} sold you out.", Util::NameOf(a_guard)));
 				return;
 			}

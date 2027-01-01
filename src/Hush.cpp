@@ -37,6 +37,7 @@
 #include "Law.h"
 #include "Util.h"
 #include "Watch.h"
+#include "Renown.h"
 
 namespace Hush
 {
@@ -944,6 +945,7 @@ namespace Hush
 					Extras::Paid(a, p->hold, p->gold, p->kind);
 					Hushed(player, a, *p, slot);
 				} else {
+					Renown::Deed(p->hold, "you tried to buy a witness's silence", -2);
 					Unmoved(a);
 				}
 				return;

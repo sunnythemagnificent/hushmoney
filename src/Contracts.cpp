@@ -9,6 +9,7 @@
 #include "Names.h"
 #include "Notices.h"
 #include "Util.h"
+#include "Renown.h"
 
 namespace Contracts
 {
@@ -438,6 +439,7 @@ namespace Contracts
 						player->RemoveItem(g_bundle, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 					}
 					Util::Notify("You found the real culprit and the stolen goods. Your name is clear.");
+					Renown::Deed(c.hold, "you cleared your own name and found the real culprit", 3);
 				}
 			}
 		}
@@ -1253,6 +1255,13 @@ namespace Contracts
 			}
 			player->AddObjectToContainer(gold, nullptr, pay, nullptr);
 			Util::Notify(fmt::format("{} gold for {}.", pay, c.title));
+			if (SortOf(c) == static_cast<int>(Names::kSerial)) {
+				Renown::Deed(c.hold, fmt::format("you ended {}", c.title), 20);  // big enough for the neighbours to hear
+			} else if (c.done == 1) {
+				Renown::Deed(c.hold, fmt::format("you brought {} in alive", c.title), 4);
+			} else {
+				Renown::Deed(c.hold, fmt::format("you collected the bounty on {}", c.title), 2);
+			}
 			Notices::Finish(c, true);
 			Disband(c, false);
 			return true;

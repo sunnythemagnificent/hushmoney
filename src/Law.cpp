@@ -18,6 +18,7 @@
 #include "Justice.h"
 #include "Notices.h"
 #include "Posters.h"
+#include "Renown.h"
 #include "Rates.h"
 #include "Util.h"
 #include "Watch.h"
@@ -362,6 +363,7 @@ namespace Law
 								c->stage = Stage::kClosed;
 							} else {
 								Util::Notify("The guard won't be bought, and remembers that you tried.");
+								Renown::Deed(c->hold, "you tried to bribe a guard", -3);
 								c->suspicion += 50.0f;
 							}
 							break;
@@ -873,7 +875,7 @@ namespace Law
 		if (Thane(a_hold)) {
 			bias *= 0.6f;
 		}
-		return bias;
+		return bias * Renown::Bias(a_hold);
 	}
 
 	Looks LooksNow()
@@ -1103,6 +1105,7 @@ namespace Law
 		Contracts::OnDataLoaded();
 		Extras::OnDataLoaded();
 		Court::OnDataLoaded();
+		Renown::OnDataLoaded();
 		Justice::OnDataLoaded();
 		Posters::OnDataLoaded();
 		Watch::OnDataLoaded();
@@ -1142,6 +1145,7 @@ namespace Law
 		Contracts::Update(now);
 		Extras::Update(now, g_tick);
 		Court::Update(now);
+		Renown::Update(g_tick);
 		Posters::Update(now);
 		Notices::Update(now);
 		Courier::Update(now);
@@ -1177,6 +1181,7 @@ namespace Law
 		Util::DropPopups();
 		Extras::Revert();
 		Court::Revert();
+		Renown::Revert();
 		g_asking = false;
 		g_tick = 0.0f;
 		g_lastDay = -1.0f;
